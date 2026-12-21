@@ -1057,7 +1057,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   // ── auth：让 demo 直接进主界面 ──
   if (path === "/auth/status") return { initialized: true };
   if (path === "/auth/login" || path === "/auth/init") return { token: "mock-demo" };
-  if (path === "/auth/change-password") return { ok: true };
+  if (path === "/auth/change-password") return { ok: true, token: "mock-demo" };
 
   // ── task cold archives ──
   if (path === "/task-archives" && m === "GET") {
@@ -2222,6 +2222,10 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (path === "/settings" && m === "PUT") return { ...D.settings, ...b };
   if (path === "/settings/web-search/test") return { ok: true, count: 5, backend: D.settings.web_search_backend };
   if (path === "/settings/python/detect") return { python_interpreter: "/usr/bin/python3" };
+  if (/^\/exploration\/main-messages\/\d+\/edit$/.test(path)) return { status: "accepted", mode: "llm", seg: 0 };
+  if (path === "/exploration/main-session/compress")
+    return { seq: 1, created_at: new Date().toISOString(), current: 1 };
+  if (path === "/exploration/main-session/new") return { seq: 1, created_at: new Date().toISOString(), current: 1 };
   if (path === "/chat")
     return { reply: "（demo）我已把该建议注入为一条高优意图，work agent 会尽快执行。", mode: "hint" };
   if (path === "/gc") return { removed: 0 };

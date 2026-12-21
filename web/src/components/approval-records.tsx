@@ -121,7 +121,7 @@ function MatchCell({ row, showReason = true }: { row: InterceptApprovalRow; show
         <span className="truncate">{row.rule_name || "规则未记录或已删除"}</span>
       )}
       {showReason ? (
-        <p className="truncate text-muted-foreground text-xs" title={reason}>
+        <p className="text-muted-foreground truncate text-xs" title={reason}>
           {reason || "未记录理由"}
         </p>
       ) : null}
@@ -141,14 +141,14 @@ function CodeBlock({ label, text, truncated = false }: { label: string; text: st
   return (
     <section className="flex min-w-0 flex-col gap-2" aria-label={label}>
       <div className="flex items-center justify-between gap-2">
-        <h3 className="font-medium text-muted-foreground text-xs">{label}</h3>
+        <h3 className="text-muted-foreground text-xs font-medium">{label}</h3>
         {text ? (
           <Button variant="ghost" size="icon-xs" aria-label={`复制${label}`} onClick={() => void copy()}>
             <CopyIcon />
           </Button>
         ) : null}
       </div>
-      <pre className="max-h-80 min-w-0 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted/60 p-3 font-mono text-xs leading-6 [overflow-wrap:anywhere]">
+      <pre className="bg-muted/60 max-h-80 min-w-0 overflow-auto rounded-lg p-3 font-mono text-xs leading-6 [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
         {text || "未记录"}
       </pre>
       {truncated ? <p className="text-muted-foreground text-xs">内容已截断，以上为保存的片段。</p> : null}
@@ -178,7 +178,7 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
   return (
     <section className="flex min-w-0 flex-col gap-4" aria-label="模型审查上下文">
       <div className="flex flex-col gap-2">
-        <h3 className="font-medium text-sm">模型审查上下文</h3>
+        <h3 className="text-sm font-medium">模型审查上下文</h3>
         <p className="text-muted-foreground text-xs">
           以下为本次实际发送给审查模型的输入快照。背景仅用于理解当前动作，裁决依据为审查策略。
           {input.version < 4 ? "此记录使用旧版输入，保留当时实际发送的内容。" : null}
@@ -227,11 +227,11 @@ function ModelReviewContext({ input }: { input: InterceptReviewInput }) {
         <p className="text-muted-foreground text-xs">本次审查未发送历史调用或执行结果。</p>
       ) : (
         <div className="flex min-w-0 flex-col gap-3">
-          <h4 className="font-medium text-muted-foreground text-xs">当时提供给模型的历史调用（旧版）</h4>
+          <h4 className="text-muted-foreground text-xs font-medium">当时提供给模型的历史调用（旧版）</h4>
           {input.history?.length ? (
             input.history.map((entry) => (
               <div key={entry.tool_use_id} className="flex min-w-0 flex-col gap-2 rounded-lg border p-3">
-                <p className="break-words font-medium text-xs">
+                <p className="text-xs font-medium break-words">
                   {entry.tool} · {entry.status === "succeeded" ? "成功" : "失败（可能有部分副作用）"}
                 </p>
                 <CodeBlock label="历史调用参数" text={entry.arguments_preview} truncated={entry.truncated} />
@@ -338,7 +338,7 @@ export function ApprovalDetail({
 
   return (
     <div className="flex min-w-0 flex-col gap-4 p-3 sm:p-5">
-      <div className="grid min-w-0 gap-5 rounded-xl border bg-muted/20 p-4 lg:grid-cols-2">
+      <div className="bg-muted/20 grid min-w-0 gap-5 rounded-xl border p-4 lg:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-3">
           <CodeBlock
             label={`${current.agent_name || current.conv_agent_key || "Agent"} · 工具请求`}
@@ -362,14 +362,14 @@ export function ApprovalDetail({
           </p>
         </div>
         <div className="flex min-w-0 flex-col gap-4 lg:border-l lg:pl-5">
-          <h3 className="font-medium text-muted-foreground text-xs">
+          <h3 className="text-muted-foreground text-xs font-medium">
             {current.status === "pending" ? "审查状态" : "审批裁决"}
           </h3>
           <div className="flex flex-wrap items-center gap-2">
             <StatusBadge status={current.status} />
             <MatchCell row={current} showReason={false} />
           </div>
-          <p className="whitespace-pre-wrap break-words text-sm leading-7 [overflow-wrap:anywhere]">
+          <p className="text-sm leading-7 [overflow-wrap:anywhere] break-words whitespace-pre-wrap">
             {current.reason?.replace(/^\[模型\]\s*/, "") || "未记录审批理由"}
           </p>
           {audit?.decision_reason ? <p className="text-sm">{audit.decision_reason}</p> : null}
@@ -458,7 +458,7 @@ export function ApprovalDetail({
                         />
                       ) : null}
                       <section className="flex min-w-0 flex-col gap-3">
-                        <h3 className="font-medium text-muted-foreground text-xs">可见会话上下文</h3>
+                        <h3 className="text-muted-foreground text-xs font-medium">可见会话上下文</h3>
                         <p className="text-muted-foreground text-xs">
                           保存于 {fmtTime(audit.captured_at)} 的会话记录片段。模型实际使用的内容以“模型审查输入”为准。
                         </p>
@@ -500,7 +500,7 @@ export function ApprovalDetail({
                   </AlertDescription>
                 </Alert>
               ) : null}
-              <dl className="grid gap-2 text-muted-foreground text-xs [overflow-wrap:anywhere]">
+              <dl className="text-muted-foreground grid gap-2 text-xs [overflow-wrap:anywhere]">
                 <div>工具调用 ID：{audit.tool_use_id || "未记录"}</div>
                 <div>参数摘要 SHA-256：{audit.input_digest}</div>
                 <div>审查配置指纹 SHA-256：{audit.config_digest || "未记录"}</div>
@@ -600,7 +600,7 @@ function ApprovalTable({
                     {open ? <ChevronDownIcon /> : <ChevronRightIcon />}
                   </Button>
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground sm:table-cell">{row.id}</TableCell>
+                <TableCell className="text-muted-foreground hidden sm:table-cell">{row.id}</TableCell>
                 <TableCell>
                   <code className="block truncate text-xs">{row.tool_name}</code>
                 </TableCell>
@@ -609,7 +609,7 @@ function ApprovalTable({
                     <span className="truncate" title={originLabel(row)}>
                       <ApprovalOrigin row={row} />
                     </span>
-                    <span className="truncate text-muted-foreground text-xs">
+                    <span className="text-muted-foreground truncate text-xs">
                       {row.agent_name || row.conv_agent_key}
                     </span>
                   </div>
@@ -618,21 +618,21 @@ function ApprovalTable({
                   <MatchCell row={row} />
                 </TableCell>
                 <TableCell className="hidden xl:table-cell">
-                  <code className="block truncate text-muted-foreground text-xs">{JSON.stringify(row.tool_input)}</code>
+                  <code className="text-muted-foreground block truncate text-xs">{JSON.stringify(row.tool_input)}</code>
                 </TableCell>
                 <TableCell>
                   <StatusBadge status={row.status} />
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground text-xs lg:table-cell">
+                <TableCell className="text-muted-foreground hidden text-xs lg:table-cell">
                   {fmtTime(row.created_at)}
                 </TableCell>
-                <TableCell className="hidden text-muted-foreground text-xs xl:table-cell">
+                <TableCell className="text-muted-foreground hidden text-xs xl:table-cell">
                   {fmtTime(row.decided_at)}
                 </TableCell>
               </TableRow>
               {open ? (
                 <TableRow className="hover:bg-transparent has-aria-expanded:bg-transparent">
-                  <TableCell colSpan={columns} className="whitespace-normal p-0">
+                  <TableCell colSpan={columns} className="p-0 whitespace-normal">
                     <section id={panelID} aria-label={`审批详情 #${row.id}`}>
                       <ApprovalDetail row={row} busy={busy} decide={decide} revision={revision} />
                     </section>
@@ -681,7 +681,9 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
         // filter. Older requests must remain actionable even when newer decisions
         // fill the page or a filter would hide them.
         const [history, pending] = await Promise.allSettled([
-          taskId ? api.interceptTaskPage(taskId, page, pageSize, filter) : api.interceptHistoryPage(page, pageSize, filter),
+          taskId
+            ? api.interceptTaskPage(taskId, page, pageSize, filter)
+            : api.interceptHistoryPage(page, pageSize, filter),
           api.interceptPending(),
         ]);
         if (id !== request.current) return;
@@ -780,8 +782,8 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
     <div className="flex min-w-0 flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
-          <ClipboardListIcon className="size-5 text-muted-foreground" />
-          <h1 className="font-semibold text-xl">{title}</h1>
+          <ClipboardListIcon className="text-muted-foreground size-5" />
+          <h1 className="text-xl font-semibold">{title}</h1>
           {pending.length ? <Badge variant="secondary">{pending.length} 待审批</Badge> : null}
         </div>
         <Button variant="outline" size="sm" onClick={() => void load(true)} disabled={loading || refreshing}>
@@ -858,7 +860,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
       ) : null}
       {pending.length ? (
         <section className="overflow-hidden rounded-xl border">
-          <div className="flex items-center gap-2 border-b bg-muted/40 px-4 py-3 font-medium text-sm">
+          <div className="bg-muted/40 flex items-center gap-2 border-b px-4 py-3 text-sm font-medium">
             <ShieldAlertIcon className="size-4" />
             待处理（{pending.length}）<span className="text-muted-foreground text-xs">展开后允许或拒绝</span>
           </div>
@@ -866,7 +868,7 @@ export function ApprovalRecords({ taskId }: { taskId?: string }) {
         </section>
       ) : null}
       <section className="overflow-hidden rounded-xl border">
-        <div className="border-b px-4 py-3 font-medium text-sm">
+        <div className="border-b px-4 py-3 text-sm font-medium">
           {filtered ? "筛选结果" : "全部记录"}（{total}）
         </div>
         {loading ? (

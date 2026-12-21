@@ -126,7 +126,7 @@ export function TaskLLMProfileChain({
                         {profile?.is_default ? "（激活）" : ""}
                       </span>
                     </span>
-                    {profile && <span className="truncate text-muted-foreground text-xs">{profile.model}</span>}
+                    {profile && <span className="text-muted-foreground truncate text-xs">{profile.model}</span>}
                   </div>
                 </ComboboxItem>
               );
@@ -146,11 +146,11 @@ export function TaskLLMProfileChain({
                 key={id}
                 className="grid min-w-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-2 px-2.5 py-2 sm:flex"
               >
-                <span className="w-5 shrink-0 text-center text-muted-foreground text-xs tabular-nums">{index + 1}</span>
+                <span className="text-muted-foreground w-5 shrink-0 text-center text-xs tabular-nums">{index + 1}</span>
                 <div className="min-w-0 sm:flex-1">
-                  <p className="truncate font-medium text-sm">{profile?.name ?? `配置 #${id}`}</p>
+                  <p className="truncate text-sm font-medium">{profile?.name ?? `配置 #${id}`}</p>
                   <div className="flex min-w-0 items-center gap-2">
-                    <p className="truncate text-muted-foreground text-xs">{profile?.model ?? "配置已不可用"}</p>
+                    <p className="text-muted-foreground truncate text-xs">{profile?.model ?? "配置已不可用"}</p>
                   </div>
                 </div>
                 <ProfileRoleBadge index={index} currentIndex={currentIndex} />
@@ -194,13 +194,13 @@ export function TaskLLMProfileChain({
 
       {onActiveProfileChange && value.length > 0 && (
         <div className="flex flex-col items-stretch gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
-          <span className="font-medium text-sm">当前配置</span>
+          <span className="text-sm font-medium">当前配置</span>
           <Select
             value={activeProfileId && value.includes(activeProfileId) ? activeProfileId : value[0]}
             onValueChange={onActiveProfileChange}
             disabled={disabled}
           >
-            <SelectTrigger size="sm" className="w-full sm:min-w-48 sm:max-w-64">
+            <SelectTrigger size="sm" className="w-full sm:max-w-64 sm:min-w-48">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

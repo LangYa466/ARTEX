@@ -350,14 +350,14 @@ export default function TrafficPage() {
               "inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-medium",
               traffic?.enabled
                 ? "border-emerald-500/20 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                : "border-transparent bg-muted text-muted-foreground",
+                : "bg-muted text-muted-foreground border-transparent",
             )}
           >
             <RadioTowerIcon className="size-3.5" />
             {traffic?.enabled ? "录制中" : "已停用"}
           </span>
-          {traffic?.proxy && <span className="font-mono text-xs text-muted-foreground">{traffic.proxy}</span>}
-          <span className="text-xs text-muted-foreground">
+          {traffic?.proxy && <span className="text-muted-foreground font-mono text-xs">{traffic.proxy}</span>}
+          <span className="text-muted-foreground text-xs">
             共 <span className="tabular-nums">{traffic?.count ?? 0}</span> 条
           </span>
         </div>
@@ -373,12 +373,12 @@ export default function TrafficPage() {
             </Button>
           </PopoverTrigger>
           <PopoverContent
-            className="w-[calc(100vw-2rem)] p-0 data-open:animate-none data-closed:animate-none sm:w-80"
+            className="w-[calc(100vw-2rem)] p-0 data-closed:animate-none data-open:animate-none sm:w-80"
             align="start"
             collisionPadding={16}
           >
             <div className="flex items-center justify-between border-b px-3 py-2">
-              <span className="text-xs font-medium text-muted-foreground">按目标批量删除</span>
+              <span className="text-muted-foreground text-xs font-medium">按目标批量删除</span>
               <div className="flex items-center gap-1">
                 {hosts.length > 0 && (
                   <Tooltip>
@@ -413,13 +413,13 @@ export default function TrafficPage() {
             </div>
             <div className="max-h-64 overflow-y-auto">
               {hosts.length === 0 ? (
-                <div className="px-3 py-6 text-center text-xs text-muted-foreground">暂无流量记录</div>
+                <div className="text-muted-foreground px-3 py-6 text-center text-xs">暂无流量记录</div>
               ) : (
                 sortedHosts.map((h, index) => (
                   <label
                     key={h.host}
                     htmlFor={`traffic-host-${index}`}
-                    className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-xs hover:bg-accent"
+                    className="hover:bg-accent flex cursor-pointer items-center gap-2 px-3 py-1.5 text-xs"
                   >
                     <Checkbox
                       id={`traffic-host-${index}`}
@@ -431,7 +431,7 @@ export default function TrafficPage() {
                       }
                     />
                     <span className="truncate font-mono">{h.host}</span>
-                    <span className="ml-auto shrink-0 tabular-nums text-muted-foreground">{h.count}</span>
+                    <span className="text-muted-foreground ml-auto shrink-0 tabular-nums">{h.count}</span>
                   </label>
                 ))
               )}
@@ -471,7 +471,7 @@ export default function TrafficPage() {
         <Button
           variant="outline"
           size="sm"
-          className="h-8 text-destructive hover:bg-destructive/10 hover:text-destructive"
+          className="text-destructive hover:bg-destructive/10 hover:text-destructive h-8"
           disabled={!traffic?.count || deleting}
           title={traffic?.count ? "删除全部流量并压实存储" : "当前没有流量记录"}
           onClick={() => setDeleteMode("all")}
@@ -480,7 +480,7 @@ export default function TrafficPage() {
           清空全部
         </Button>
         <div className="relative max-w-sm flex-1">
-          <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
             placeholder="搜索全部（URL / 方法 / 类型 / 状态码…）"
             value={query}
@@ -514,7 +514,7 @@ export default function TrafficPage() {
           </SelectContent>
         </Select>
 
-        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="text-muted-foreground ml-auto flex items-center gap-2 text-xs">
           <span className="tabular-nums">
             {rangeStart}–{rangeEnd} / {total}
           </span>
@@ -543,8 +543,8 @@ export default function TrafficPage() {
       </div>
 
       {/* Advanced filters (issue #177): narrow 660k+ exchanges down to the one packet. */}
-      <div className="flex flex-wrap items-center gap-2 rounded-md border bg-muted/30 px-2 py-1.5">
-        <span className="pl-1 text-xs font-medium text-muted-foreground">高级筛选</span>
+      <div className="bg-muted/30 flex flex-wrap items-center gap-2 rounded-md border px-2 py-1.5">
+        <span className="text-muted-foreground pl-1 text-xs font-medium">高级筛选</span>
         <div className="relative w-56">
           <Input
             placeholder="响应内容（正文关键词，≥3字）"
@@ -574,7 +574,7 @@ export default function TrafficPage() {
             ))}
           </SelectContent>
         </Select>
-        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex items-center gap-1 text-xs">
           <span>响应长度</span>
           <Input
             type="number"
@@ -603,7 +603,7 @@ export default function TrafficPage() {
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-sm text-muted-foreground">已选 {selectedFlows.size} 条流量</span>
+        <span className="text-muted-foreground text-sm">已选 {selectedFlows.size} 条流量</span>
         <Button variant="outline" size="sm" disabled={selectedFlows.size === 0} onClick={() => setLinking(true)}>
           关联到漏洞
         </Button>
@@ -618,7 +618,7 @@ export default function TrafficPage() {
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
           <div className="min-h-0 flex-1 overflow-auto">
             <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableHeader className="bg-card sticky top-0 z-10">
                 <TableRow>
                   <TableHead className="w-10">
                     <Checkbox
@@ -689,7 +689,7 @@ export default function TrafficPage() {
                         }
                       />
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground tabular-nums">{fmtTime(e.ts)}</TableCell>
+                    <TableCell className="text-muted-foreground text-xs tabular-nums">{fmtTime(e.ts)}</TableCell>
                     <TableCell className="font-mono text-xs">{e.host}</TableCell>
                     <TableCell>
                       <MethodBadge method={e.method} />
@@ -702,13 +702,13 @@ export default function TrafficPage() {
                         {e.status}
                       </span>
                     </TableCell>
-                    <TableCell className="text-xs text-muted-foreground">{e.content_type}</TableCell>
+                    <TableCell className="text-muted-foreground text-xs">{e.content_type}</TableCell>
                     <TableCell className="text-right text-xs tabular-nums">{fmtBytes(e.resp_len)}</TableCell>
                   </TableRow>
                 ))}
                 {exchanges.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={8} className="py-12 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={8} className="text-muted-foreground py-12 text-center text-sm">
                       {traffic === null ? "加载中…" : "没有匹配的流量。"}
                     </TableCell>
                   </TableRow>
@@ -736,10 +736,10 @@ export default function TrafficPage() {
                   <Badge variant="secondary" className={cn("font-mono tabular-nums", statusTone(selected.status))}>
                     {selected.status}
                   </Badge>
-                  <span className="ml-auto text-xs text-muted-foreground tabular-nums">{fmtTime(selected.ts)}</span>
+                  <span className="text-muted-foreground ml-auto text-xs tabular-nums">{fmtTime(selected.ts)}</span>
                 </div>
-                <SheetTitle className="break-all font-mono">{selected.host}</SheetTitle>
-                <SheetDescription className="break-all font-mono">{selected.url}</SheetDescription>
+                <SheetTitle className="font-mono break-all">{selected.host}</SheetTitle>
+                <SheetDescription className="font-mono break-all">{selected.url}</SheetDescription>
               </SheetHeader>
               <Tabs defaultValue="request" className="min-h-0 flex-1 gap-0">
                 <TabsList className="mx-5 mt-4 grid w-auto grid-cols-2">
@@ -748,7 +748,7 @@ export default function TrafficPage() {
                 </TabsList>
                 <TabsContent value="request" className="min-h-0 overflow-auto">
                   {detailLoading ? (
-                    <div className="flex items-center gap-2 p-5 text-xs text-muted-foreground">
+                    <div className="text-muted-foreground flex items-center gap-2 p-5 text-xs">
                       <Loader2Icon className="size-3.5 animate-spin" />
                       加载报文…
                     </div>
@@ -758,7 +758,7 @@ export default function TrafficPage() {
                 </TabsContent>
                 <TabsContent value="response" className="min-h-0 overflow-auto">
                   {detailLoading ? (
-                    <div className="flex items-center gap-2 p-5 text-xs text-muted-foreground">
+                    <div className="text-muted-foreground flex items-center gap-2 p-5 text-xs">
                       <Loader2Icon className="size-3.5 animate-spin" />
                       加载报文…
                     </div>

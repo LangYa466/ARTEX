@@ -137,6 +137,12 @@ func (s *Server) syncSSDatasource(w http.ResponseWriter, r *http.Request) {
 		m = &db.MCPServer{Name: scopeSentryMCPName, Transport: "http", Env: json.RawMessage(`{"X-API-Key":""}`)}
 	}
 	if body.URL != "" {
+		oldURL := strings.TrimRight(strings.TrimSpace(m.URL), "/")
+		newURL := strings.TrimRight(body.URL, "/")
+		if newURL != "" && oldURL != newURL && body.APIKey == "" && envHasValue(m.Env) {
+			writeErr(w, 400, "更换数据源地址时必须重新输入 API Key")
+			return
+		}
 		m.URL = body.URL
 	}
 	if body.APIKey != "" {

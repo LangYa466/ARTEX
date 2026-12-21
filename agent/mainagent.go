@@ -57,6 +57,16 @@ func (m *MainAgent) maxTokens() int {
 	return m.maxTokensFn()
 }
 
+// MainTranscriptSessionID names the transcript file backing one main-agent
+// conversation segment. Segment 0 keeps the legacy name; each reset segment gets
+// its own file so it starts with a clean context.
+func MainTranscriptSessionID(expID int64, seg int) string {
+	if seg > 0 {
+		return fmt.Sprintf("exp%d-main-s%d", expID, seg)
+	}
+	return fmt.Sprintf("exp%d-main", expID)
+}
+
 func NewMainAgent(prov llm.Provider, model, workDir string, tx *transcript.Store, window, maxTurns int) *MainAgent {
 	return &MainAgent{prov: prov, model: model, workDir: workDir, tx: tx, window: window, maxTurns: maxTurns}
 }
@@ -166,19 +176,10 @@ func (m *MainAgent) Chat(ctx context.Context, taskID int64, mainSeg int, as *db.
 	}
 	if m.tx != nil { // persist raw human↔AI conversation; one accumulating file per segment
 		opts.Transcript = m.tx
-		// Segment 0 keeps the legacy "exp%d-main" name so existing transcripts still
-		// load; each new session (seg>=1) gets its own file for a clean context.
-		opts.SessionID = fmt.Sprintf("exp%d-main", ts.ID())
-		if mainSeg > 0 {
-			opts.SessionID = fmt.Sprintf("exp%d-main-s%d", ts.ID(), mainSeg)
-		}
+		opts.SessionID = MainTranscriptSessionID(ts.ID(), mainSeg)
 	}
-	// 实验功能:开启后由 noa 接管上下文压缩(归档集中在 <workDir>/noa/<SessionID> 下,持久)。
-	// session id 与 transcript 同规则(分段感知),使归档与恢复对齐。
-	noaSession := fmt.Sprintf("exp%d-main", ts.ID())
-	if mainSeg > 0 {
-		noaSession = fmt.Sprintf("exp%d-main-s%d", ts.ID(), mainSeg)
-	}
+	// Experimental noa compaction keeps its archive aligned with the transcript id.
+	noaSession := MainTranscriptSessionID(ts.ID(), mainSeg)
 	enableNoa(&opts, m.noaEnabledFn, m.workDir, noaSession, noaWarn(noaSession))
 	ctx = attachSideCapture(ctx, &opts)
 	s := agentcore.NewSession(opts)

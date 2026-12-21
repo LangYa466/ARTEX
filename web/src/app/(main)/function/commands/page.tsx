@@ -43,7 +43,7 @@ function toolInput(raw: string): string {
 function truncate(s: string, maxLen: number): string {
   const first = s.split("\n")[0]; // single-line preview
   if (first.length <= maxLen) return first;
-  return first.slice(0, maxLen) + "…";
+  return `${first.slice(0, maxLen)}…`;
 }
 
 const PAGE_SIZES = [25, 50, 100];
@@ -129,7 +129,7 @@ export default function CommandsPage() {
       {/* Header */}
       <div className="flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <TerminalIcon className="h-5 w-5 text-muted-foreground" />
+          <TerminalIcon className="text-muted-foreground h-5 w-5" />
           <h1 className="text-xl font-semibold tracking-tight">工具执行</h1>
           <Badge variant="secondary">{total}</Badge>
         </div>
@@ -138,7 +138,7 @@ export default function CommandsPage() {
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative max-w-sm flex-1">
-          <SearchIcon className="absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+          <SearchIcon className="text-muted-foreground absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
           <Input
             placeholder="搜索工具 / 参数..."
             value={query}
@@ -170,7 +170,7 @@ export default function CommandsPage() {
           统计
         </Button>
 
-        <div className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="text-muted-foreground ml-auto flex items-center gap-2 text-xs">
           <span className="tabular-nums">
             {rangeStart}–{rangeEnd} / {total}
           </span>
@@ -203,7 +203,7 @@ export default function CommandsPage() {
         <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
           <div className="min-h-0 flex-1 overflow-auto">
             <Table>
-              <TableHeader className="sticky top-0 z-10 bg-card">
+              <TableHeader className="bg-card sticky top-0 z-10">
                 <TableRow>
                   <TableHead className="w-[130px]">时间</TableHead>
                   <TableHead className="w-[60px]">任务</TableHead>
@@ -217,12 +217,12 @@ export default function CommandsPage() {
                 {loading && commands.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={6} className="py-12 text-center">
-                      <Loader2Icon className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
+                      <Loader2Icon className="text-muted-foreground mx-auto h-5 w-5 animate-spin" />
                     </TableCell>
                   </TableRow>
                 ) : commands.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={6} className="py-12 text-center text-sm text-muted-foreground">
+                    <TableCell colSpan={6} className="text-muted-foreground py-12 text-center text-sm">
                       暂无工具执行记录
                     </TableCell>
                   </TableRow>
@@ -233,17 +233,17 @@ export default function CommandsPage() {
                       className={cn("cursor-pointer", selected?.id === cmd.id && "bg-accent hover:bg-accent")}
                       onClick={() => setSelected(cmd)}
                     >
-                      <TableCell className="text-xs text-muted-foreground tabular-nums">
+                      <TableCell className="text-muted-foreground text-xs tabular-nums">
                         {fmtTime(cmd.created_at)}
                       </TableCell>
-                      <TableCell className="text-xs font-mono text-muted-foreground">#{cmd.exploration_id}</TableCell>
+                      <TableCell className="text-muted-foreground font-mono text-xs">#{cmd.exploration_id}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs font-mono">
+                        <Badge variant="outline" className="font-mono text-xs">
                           {cmd.worker || "-"}
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        <Badge variant="secondary" className="text-xs font-mono">
+                        <Badge variant="secondary" className="font-mono text-xs">
                           {cmd.tool || "-"}
                         </Badge>
                       </TableCell>
@@ -287,7 +287,7 @@ export default function CommandsPage() {
                   {statsErrors > 0 && (
                     <>
                       {" · 失败 "}
-                      <span className="tabular-nums text-red-600 dark:text-red-400">{statsErrors}</span>
+                      <span className="text-red-600 tabular-nums dark:text-red-400">{statsErrors}</span>
                     </>
                   )}
                 </>
@@ -297,10 +297,10 @@ export default function CommandsPage() {
 
           {statsLoading && stats.length === 0 ? (
             <div className="py-10 text-center">
-              <Loader2Icon className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />
+              <Loader2Icon className="text-muted-foreground mx-auto h-5 w-5 animate-spin" />
             </div>
           ) : stats.length === 0 ? (
-            <div className="py-10 text-center text-sm text-muted-foreground">暂无统计数据</div>
+            <div className="text-muted-foreground py-10 text-center text-sm">暂无统计数据</div>
           ) : (
             <div className="-mr-2 max-h-[55vh] space-y-1 overflow-auto pr-2">
               {stats.map((s) => (
@@ -309,19 +309,19 @@ export default function CommandsPage() {
                     <div className="flex items-center gap-2">
                       <span className="truncate font-mono text-xs font-medium">{s.tool}</span>
                       {s.errors > 0 && (
-                        <span className="text-[11px] tabular-nums text-red-600 dark:text-red-400">失败 {s.errors}</span>
+                        <span className="text-[11px] text-red-600 tabular-nums dark:text-red-400">失败 {s.errors}</span>
                       )}
                     </div>
-                    <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div className="bg-muted mt-1.5 h-1.5 overflow-hidden rounded-full">
                       <div
-                        className="h-full rounded-full bg-primary"
+                        className="bg-primary h-full rounded-full"
                         style={{ width: `${statsMax > 0 ? (s.total / statsMax) * 100 : 0}%` }}
                       />
                     </div>
                   </div>
                   <div className="text-right">
                     <div className="text-xs font-semibold tabular-nums">{s.total}</div>
-                    <div className="text-[11px] tabular-nums text-muted-foreground">
+                    <div className="text-muted-foreground text-[11px] tabular-nums">
                       {statsTotal > 0 ? ((s.total / statsTotal) * 100).toFixed(1) : "0.0"}%
                     </div>
                   </div>
@@ -340,13 +340,13 @@ export default function CommandsPage() {
                 <SheetTitle className="pr-8">工具执行详情</SheetTitle>
                 <SheetDescription>{fmtTime(selected.created_at)}</SheetDescription>
                 <div className="flex flex-wrap items-center gap-2 pt-2">
-                  <Badge variant="outline" className="text-xs font-mono">
+                  <Badge variant="outline" className="font-mono text-xs">
                     #{selected.exploration_id}
                   </Badge>
-                  <Badge variant="outline" className="text-xs font-mono">
+                  <Badge variant="outline" className="font-mono text-xs">
                     {selected.worker || "-"}
                   </Badge>
-                  <Badge variant="secondary" className="text-xs font-mono">
+                  <Badge variant="secondary" className="font-mono text-xs">
                     {selected.tool || "-"}
                   </Badge>
                   {selected.is_error ? (
@@ -362,7 +362,7 @@ export default function CommandsPage() {
               </SheetHeader>
               <div className="grid min-h-0 flex-1 grid-rows-2 divide-y">
                 <div className="flex min-h-0 min-w-0 flex-col">
-                  <div className="border-b px-5 py-2 text-xs font-medium text-muted-foreground">输入 Input</div>
+                  <div className="text-muted-foreground border-b px-5 py-2 text-xs font-medium">输入 Input</div>
                   <div className="min-h-0 flex-1 overflow-auto">
                     <pre className="p-5 font-mono text-xs break-all whitespace-pre-wrap">
                       {toolInput(selected.command)}
@@ -370,7 +370,7 @@ export default function CommandsPage() {
                   </div>
                 </div>
                 <div className="flex min-h-0 min-w-0 flex-col">
-                  <div className="border-b px-5 py-2 text-xs font-medium text-muted-foreground">输出 Output</div>
+                  <div className="text-muted-foreground border-b px-5 py-2 text-xs font-medium">输出 Output</div>
                   <div className="min-h-0 flex-1 overflow-auto">
                     <pre
                       className={cn(

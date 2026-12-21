@@ -1,10 +1,8 @@
 /**
  * Boot script that reads user preference values (theme mode, theme preset,
- * content layout, navbar style) from cookies or localStorage based on the
- * configured persistence mode.
- *
- * Runs early in <head> to apply the correct data attributes before hydration,
- * preventing layout or theme flicker and keeping RootLayout fully static.
+ * content layout, navbar style) from localStorage (mirrored) or cookies before
+ * hydration, so the first paint matches persisted preferences without flicker.
+ * Runs early in <head>; RootLayout stays static.
  */
 import { PREFERENCE_DEFAULTS, PREFERENCE_PERSISTENCE } from "@/lib/preferences/preferences-config";
 
@@ -37,10 +35,17 @@ export function ThemeBootScript() {
         var DEFAULTS = ${defaults};
 
         function readCookie(name) {
+          var prefix = name + "=";
           var match = document.cookie.split("; ").find(function(c) {
-            return c.startsWith(name + "=");
+            return c.startsWith(prefix);
           });
-          return match ? decodeURIComponent(match.split("=")[1]) : null;
+          if (!match) return null;
+          var raw = match.slice(prefix.length);
+          try {
+            return decodeURIComponent(raw);
+          } catch (e) {
+            return raw;
+          }
         }
 
         function readLocal(name) {
@@ -52,21 +57,12 @@ export function ThemeBootScript() {
         }
 
         function readPreference(key, fallback) {
-          var mode = PERSISTENCE[key];
-          var value = null;
-
-          if (mode === "localStorage") {
-            value = readLocal(key);
-          }
-
-          if (!value && (mode === "client-cookie" || mode === "server-cookie")) {
-            value = readCookie(key);
-          }
-
-          if (!value || typeof value !== "string") {
-            return fallback;
-          }
-
+          if (PERSISTENCE[key] === "none") return fallback;
+          // localStorage is the primary durable store; fall back to the SSR cookie
+          // so users upgrading from the cookie-only build keep their settings.
+          var value = readLocal(key);
+          if (!value) value = readCookie(key);
+          if (!value || typeof value !== "string") return fallback;
           return value;
         }
 
@@ -93,6 +89,7 @@ export function ThemeBootScript() {
 
         root.classList.toggle("dark", resolvedMode === "dark");
         root.setAttribute("data-theme-mode", mode);
+        root.setAttribute("data-resolved-theme", resolvedMode);
         root.setAttribute("data-theme-preset", preset);
         root.setAttribute("data-font", font);
         root.setAttribute("data-content-layout", contentLayout);

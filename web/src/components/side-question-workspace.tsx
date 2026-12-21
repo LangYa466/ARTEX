@@ -67,13 +67,13 @@ function SidePanel({
   }, [tail?.answer, tail?.id]);
   const status = { running: "回答中", completed: "已完成", failed: "失败", cancelled: "已停止", interrupted: "已中断" };
   return (
-    <section className="flex h-full min-h-0 flex-col bg-background" aria-label="旁路提问面板">
+    <section className="bg-background flex h-full min-h-0 flex-col" aria-label="旁路提问面板">
       <div className="flex items-center gap-2 border-b p-3">
         <div className="min-w-0 flex-1">
           <p className="font-medium">
             旁路提问 <span className="text-muted-foreground">/btw</span>
           </p>
-          <p className="truncate text-muted-foreground text-xs">{label}</p>
+          <p className="text-muted-foreground truncate text-xs">{label}</p>
         </div>
         <Button
           variant="ghost"
@@ -88,7 +88,7 @@ function SidePanel({
           <XIcon />
         </Button>
       </div>
-      <div className="border-b px-3 py-2 text-muted-foreground text-xs">
+      <div className="text-muted-foreground border-b px-3 py-2 text-xs">
         {side.snapshot ? (
           <>
             <p>{side.snapshot.model.model}</p>
@@ -123,8 +123,8 @@ function SidePanel({
         <div className="flex flex-col gap-5">
           {side.items.map((item) => (
             <article key={item.id} className="flex min-w-0 flex-col gap-2">
-              <div className="whitespace-pre-wrap break-words rounded-lg bg-muted p-3 text-sm">{item.question}</div>
-              <div className="flex flex-wrap items-center gap-2 text-muted-foreground text-xs">
+              <div className="bg-muted rounded-lg p-3 text-sm break-words whitespace-pre-wrap">{item.question}</div>
+              <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
                 <Badge variant="secondary">{status[item.status]}</Badge>
                 <span className="truncate">{item.model.model}</span>
                 <time dateTime={item.snapshot_at} title={new Date(item.snapshot_at).toLocaleString()}>
@@ -204,7 +204,7 @@ function SidePanel({
         </InputGroup>
       </div>
       {inlineComposer && (
-        <div className="shrink-0 truncate px-3 pt-0.5 pb-1 text-muted-foreground text-xs">独立问答 · 无工具执行</div>
+        <div className="text-muted-foreground shrink-0 truncate px-3 pt-0.5 pb-1 text-xs">独立问答 · 无工具执行</div>
       )}
       <AlertDialog open={confirm} onOpenChange={setConfirm}>
         <AlertDialogContent>

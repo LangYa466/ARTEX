@@ -10,7 +10,6 @@ import (
 	"io"
 	"log"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -25,6 +24,7 @@ import (
 
 	"github.com/Autumn-27/artex/agent"
 	"github.com/Autumn-27/artex/db"
+	"github.com/Autumn-27/artex/notify"
 	"github.com/Autumn-27/norma/llm"
 	"github.com/Autumn-27/norma/skill"
 )
@@ -844,6 +844,105 @@ func (s *Server) pgResetTool(w http.ResponseWriter, r *http.Request) {
 
 // ---------- mcp ----------
 
+// maskMCPEnv returns a copy of an env/header JSON object with every non-empty
+// string value replaced by a notify-style masked value, so the list API never
+// echoes stored credentials.
+func maskMCPEnv(raw json.RawMessage) json.RawMessage {
+	if len(raw) == 0 {
+		return raw
+	}
+	var env map[string]any
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return json.RawMessage(`{}`)
+	}
+	for k, v := range env {
+		if s, ok := v.(string); ok && s != "" {
+			env[k] = notify.MaskedValue(s)
+		}
+	}
+	out, err := json.Marshal(env)
+	if err != nil {
+		return json.RawMessage(`{}`)
+	}
+	return out
+}
+
+func normalizeMCPArgs(raw json.RawMessage) string {
+	if len(raw) == 0 {
+		return "[]"
+	}
+	var value any
+	if err := json.Unmarshal(raw, &value); err == nil {
+		if encoded, err := json.Marshal(value); err == nil {
+			return string(encoded)
+		}
+	}
+	return strings.TrimSpace(string(raw))
+}
+
+func mcpEndpointChanged(old, next *db.MCPServer) bool {
+	if old == nil || next == nil {
+		return false
+	}
+	return old.URL != next.URL || old.Transport != next.Transport ||
+		old.Command != next.Command || normalizeMCPArgs(old.Args) != normalizeMCPArgs(next.Args)
+}
+
+// mergeMCPEnv applies incoming env/header values over stored ones. Masked values
+// mean "unchanged"; blank strings clear the key. When the endpoint changed, any
+// credential must be re-entered explicitly — stale keys are never carried over.
+func mergeMCPEnv(storedRaw, incomingRaw json.RawMessage, endpointChanged bool) (json.RawMessage, error) {
+	stored := map[string]any{}
+	if len(storedRaw) > 0 {
+		_ = json.Unmarshal(storedRaw, &stored)
+	}
+	incoming := map[string]any{}
+	if len(incomingRaw) > 0 {
+		if err := json.Unmarshal(incomingRaw, &incoming); err != nil {
+			return nil, fmt.Errorf("env 必须是 JSON 对象")
+		}
+	}
+	if endpointChanged {
+		out := map[string]any{}
+		for k, v := range incoming {
+			s, isString := v.(string)
+			if isString && strings.TrimSpace(s) == "" {
+				continue
+			}
+			if isString && notify.IsMasked(s) {
+				return nil, fmt.Errorf("服务地址或启动命令已变更，请重新填写环境变量/请求头中的凭据（%s）", k)
+			}
+			out[k] = v
+		}
+		outRaw, err := json.Marshal(out)
+		if err != nil {
+			return nil, err
+		}
+		return outRaw, nil
+	}
+	out := map[string]any{}
+	for k, v := range stored {
+		out[k] = v
+	}
+	for k, v := range incoming {
+		if s, ok := v.(string); ok {
+			if notify.IsMasked(s) {
+				continue // masked value = keep stored value unchanged
+			}
+			if strings.TrimSpace(s) == "" {
+				delete(out, k)
+				continue
+			}
+		}
+		out[k] = v
+	}
+	outRaw, err := json.Marshal(out)
+	if err != nil {
+		return nil, err
+	}
+	return outRaw, nil
+}
+
 func (s *Server) pgListMCP(w http.ResponseWriter, r *http.Request) {
 	pg := s.pg(w)
 	if pg == nil {
@@ -857,7 +956,13 @@ func (s *Server) pgListMCP(w http.ResponseWriter, r *http.Request) {
 	if ms == nil {
 		ms = []*db.MCPServer{}
 	}
-	writeJSON(w, 200, map[string]any{"servers": ms})
+	out := make([]*db.MCPServer, 0, len(ms))
+	for _, m := range ms {
+		cp := *m
+		cp.Env = maskMCPEnv(m.Env)
+		out = append(out, &cp)
+	}
+	writeJSON(w, 200, map[string]any{"servers": out})
 }
 
 func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
@@ -871,6 +976,25 @@ func (s *Server) pgSaveMCP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	isNew := m.ID == 0
+	if !isNew {
+		existing, err := pg.GetMCP(m.ID)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if existing == nil {
+			writeErr(w, 404, "MCP 服务器不存在")
+			return
+		}
+		// Merge masked env values and refuse to carry old credentials over to a
+		// different endpoint (URL/command/args/transport change).
+		merged, err := mergeMCPEnv(existing.Env, m.Env, mcpEndpointChanged(existing, &m))
+		if err != nil {
+			writeErr(w, 400, err.Error())
+			return
+		}
+		m.Env = merged
+	}
 	id, err := pg.SaveMCP(&m)
 	if err != nil {
 		writeErr(w, 500, err.Error())
@@ -1570,7 +1694,11 @@ func (s *Server) fsListFiles(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "invalid skill name")
 		return
 	}
-	dirPath := filepath.Join(s.skillDir, name)
+	dirPath, ok := resolveWithin(s.skillDir, name)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
 	if _, err := os.Stat(dirPath); os.IsNotExist(err) {
 		writeErr(w, 404, "skill not found")
 		return
@@ -1597,7 +1725,17 @@ func (s *Server) fsReadFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errMsg)
 		return
 	}
-	data, err := os.ReadFile(filepath.Join(s.skillDir, name, file))
+	root, ok := resolveWithin(s.skillDir, name)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
+	fullPath, ok := resolveWithin(root, file)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
+	data, err := os.ReadFile(fullPath)
 	if os.IsNotExist(err) {
 		writeErr(w, 404, "file not found")
 		return
@@ -1627,12 +1765,20 @@ func (s *Server) fsWriteFile(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	skillPath := filepath.Join(s.skillDir, name)
+	skillPath, ok := resolveWithin(s.skillDir, name)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
 	if _, err := os.Stat(skillPath); os.IsNotExist(err) {
 		writeErr(w, 404, "skill not found")
 		return
 	}
-	fullPath := filepath.Join(skillPath, file)
+	fullPath, ok := resolveWithin(skillPath, file)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
 	// create parent subdirectory if needed (e.g. scripts/, references/, assets/)
 	if err := os.MkdirAll(filepath.Dir(fullPath), 0o755); err != nil {
 		writeErr(w, 500, err.Error())
@@ -1663,12 +1809,21 @@ func (s *Server) fsCreateDir(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errMsg)
 		return
 	}
-	skillPath := filepath.Join(s.skillDir, name)
+	skillPath, ok := resolveWithin(s.skillDir, name)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
 	if _, err := os.Stat(skillPath); os.IsNotExist(err) {
 		writeErr(w, 404, "skill not found")
 		return
 	}
-	if err := os.MkdirAll(filepath.Join(skillPath, dir), 0o755); err != nil {
+	dirAbs, ok := resolveWithin(skillPath, dir)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
+	if err := os.MkdirAll(dirAbs, 0o755); err != nil {
 		writeErr(w, 500, err.Error())
 		return
 	}
@@ -1686,7 +1841,16 @@ func (s *Server) fsDeletePath(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, errMsg)
 		return
 	}
-	fullPath := filepath.Join(s.skillDir, name, file)
+	root, ok := resolveWithin(s.skillDir, name)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
+	fullPath, ok := resolveWithin(root, file)
+	if !ok {
+		writeErr(w, 400, "非法路径")
+		return
+	}
 	if _, err := os.Stat(fullPath); os.IsNotExist(err) {
 		writeErr(w, 404, "not found")
 		return
@@ -1809,6 +1973,19 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 	p := body.LLMProfile
 	p.APIKey = body.APIKey
 	p.Streaming = body.Streaming == nil || *body.Streaming
+	if p.ID != 0 && strings.TrimSpace(p.APIKey) == "" {
+		old, err := pg.ProfileByID(p.ID)
+		if err != nil {
+			writeErr(w, 500, err.Error())
+			return
+		}
+		if old != nil && old.APIKey != "" &&
+			!normalizeLLMEndpoint(p.Format, p.BaseURL, p.Proxy).equal(
+				normalizeLLMEndpoint(old.Format, old.BaseURL, old.Proxy)) {
+			writeErr(w, 400, "更改提供方、服务地址或代理时必须重新输入 API Key")
+			return
+		}
+	}
 	// 输出上限:负数无意义,归零(= 不发送该字段)。字段名开关只有 Chat Completions
 	// 用得上——anthropic 与 openai-responses 各自定死了字段名,存下来只会误导后续读者,
 	// 故非 openai 格式一律清空。未知取值同样清空,避免把 DB CHECK 的报错甩给用户。
@@ -1988,10 +2165,17 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, err.Error())
 		return
 	}
-	// Resolve API key: form input > profile stored key.
+	// Resolve API key: form input > profile stored key. A stored key is only valid
+	// for the endpoint it was saved with — never send it to a modified URL/proxy.
 	apiKey := strings.TrimSpace(req.APIKey)
+	requestedEndpoint := normalizeLLMEndpoint(req.Provider, req.BaseURL, req.Proxy)
 	if apiKey == "" && req.ProfileID != nil {
 		if p, err := s.m.pg.ProfileByID(*req.ProfileID); err == nil && p != nil {
+			profileEndpoint := normalizeLLMEndpoint(p.Format, p.BaseURL, p.Proxy)
+			if !requestedEndpoint.equal(profileEndpoint) {
+				writeJSON(w, 200, map[string]any{"ok": false, "error": "更改提供方、服务地址或代理时必须重新输入 API Key"})
+				return
+			}
 			apiKey = p.APIKey
 		}
 	}
@@ -2049,12 +2233,12 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Build HTTP client with optional proxy.
-	transport := &http.Transport{}
-	if p := strings.TrimSpace(req.Proxy); p != "" {
-		if pu, err := url.Parse(p); err == nil {
-			transport.Proxy = http.ProxyURL(pu)
-		}
+	// Build a guarded HTTP transport with optional proxy (blocks cloud metadata/
+	// link-local destinations; local/LAN model servers stay reachable).
+	transport, err := safeLLMTransport(req.Proxy)
+	if err != nil {
+		writeJSON(w, 200, map[string]any{"ok": false, "error": "代理配置无效: " + err.Error()})
+		return
 	}
 	client := &http.Client{Transport: transport, Timeout: 30 * time.Second}
 
@@ -2076,7 +2260,7 @@ func (s *Server) pgListModels(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4<<20))
 		resp.Body.Close()
 		if resp.StatusCode != http.StatusOK {
-			lastErr = fmt.Sprintf("API 返回 %d: %s", resp.StatusCode, string(body[:min(len(body), 512)]))
+			lastErr = fmt.Sprintf("API 返回 %d", resp.StatusCode)
 			continue
 		}
 		// Both OpenAI and Anthropic return {"data": [{"id": "..."},...]}.

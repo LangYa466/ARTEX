@@ -93,7 +93,7 @@ export function RetestsTab({ taskId }: { taskId: string }) {
                 {index > 0 ? <Separator className="my-1" /> : null}
                 <Button
                   variant={finding.id === selectedId ? "secondary" : "ghost"}
-                  className="h-auto w-full shrink-0 flex-col items-start gap-2 whitespace-normal py-3 text-left"
+                  className="h-auto w-full shrink-0 flex-col items-start gap-2 py-3 text-left whitespace-normal"
                   aria-label={`选择漏洞：${findingLabel(finding)}`}
                   aria-pressed={finding.id === selectedId}
                   onClick={() => setSelectedId(finding.id)}
@@ -145,14 +145,14 @@ export function RetestsTab({ taskId }: { taskId: string }) {
           <div className="flex min-w-0 flex-col gap-4">
             <div className="flex flex-col gap-2">
               <div className="flex flex-wrap items-start justify-between gap-2">
-                <h2 className="min-w-0 flex-1 break-words font-medium">{findingLabel(selected)}</h2>
+                <h2 className="min-w-0 flex-1 font-medium break-words">{findingLabel(selected)}</h2>
                 <Button asChild variant="ghost" size="sm">
                   <Link href={`/function/findings/detail?id=${selected.finding_id || selected.id}`}>
                     漏洞详情 <ArrowUpRightIcon data-icon="inline-end" />
                   </Link>
                 </Button>
               </div>
-              <p className="line-clamp-3 break-words text-muted-foreground text-sm">{selected.summary}</p>
+              <p className="text-muted-foreground line-clamp-3 text-sm break-words">{selected.summary}</p>
             </div>
             <FindingRetestPanel
               key={selected.id}

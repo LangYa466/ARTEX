@@ -207,7 +207,9 @@ function TaskTemplateManager({
         <SheetContent className="grid h-full w-full! max-w-none! grid-rows-[auto_minmax(0,1fr)_auto] gap-0 overflow-hidden p-0 sm:w-[48rem]! sm:max-w-[48rem]!">
           <SheetHeader className="border-b px-6 py-5">
             <SheetTitle>任务模板管理</SheetTitle>
-            <SheetDescription>模板保存描述、目标、分类与任务级拦截/允许规则；修改不会影响已经创建的任务。</SheetDescription>
+            <SheetDescription>
+              模板保存描述、目标、分类与任务级拦截/允许规则；修改不会影响已经创建的任务。
+            </SheetDescription>
           </SheetHeader>
           <div className="grid min-h-0 overflow-y-auto lg:grid-cols-[15rem_minmax(0,1fr)] lg:overflow-hidden">
             <div className="flex min-h-0 flex-col border-b p-3 lg:border-r lg:border-b-0">
@@ -218,7 +220,7 @@ function TaskTemplateManager({
               <ScrollArea className="mt-2 max-h-44 lg:max-h-none lg:flex-1">
                 <div className="flex flex-col gap-1 pr-2">
                   {templates.length === 0 && (
-                    <p className="px-2 py-6 text-center text-muted-foreground text-sm">暂无模板</p>
+                    <p className="text-muted-foreground px-2 py-6 text-center text-sm">暂无模板</p>
                   )}
                   {templates.map((template) => (
                     <button
@@ -230,8 +232,8 @@ function TaskTemplateManager({
                       )}
                       onClick={() => selectTemplate(template)}
                     >
-                      <span className="block truncate font-medium text-sm">{template.name}</span>
-                      <span className="block truncate text-muted-foreground text-xs">{template.description}</span>
+                      <span className="block truncate text-sm font-medium">{template.name}</span>
+                      <span className="text-muted-foreground block truncate text-xs">{template.description}</span>
                     </button>
                   ))}
                 </div>
@@ -488,9 +490,9 @@ export function TaskTemplateControls({
                 <ComboboxItem key={template.id} value={template}>
                   <LibraryIcon />
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-sm">{template.name}</p>
+                    <p className="truncate text-sm font-medium">{template.name}</p>
                     {template.description && (
-                      <p className="truncate text-muted-foreground text-xs">{template.description}</p>
+                      <p className="text-muted-foreground truncate text-xs">{template.description}</p>
                     )}
                   </div>
                 </ComboboxItem>

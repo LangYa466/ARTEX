@@ -231,7 +231,7 @@ function PoolSheet({
                       )}
                     >
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="w-5 shrink-0 text-center font-mono text-muted-foreground text-xs">
+                        <span className="text-muted-foreground w-5 shrink-0 text-center font-mono text-xs">
                           {order ?? "—"}
                         </span>
                         <span className="font-medium">{m.name}</span>
@@ -262,12 +262,12 @@ function PoolSheet({
                           )}
                         </div>
                       </div>
-                      <div className="flex flex-wrap items-center gap-x-3 pl-7 text-muted-foreground text-xs">
+                      <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 pl-7 text-xs">
                         <code className="truncate font-mono">{m.model}</code>
                         {!m.active && <span>优先级 {m.priority}</span>}
                       </div>
                       {m.last_error && (
-                        <p className="truncate pl-7 font-mono text-muted-foreground text-xs" title={m.last_error}>
+                        <p className="text-muted-foreground truncate pl-7 font-mono text-xs" title={m.last_error}>
                           {m.last_error}
                         </p>
                       )}
@@ -275,13 +275,13 @@ function PoolSheet({
                   );
                 })}
                 {chain.length === 0 && (
-                  <div className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
+                  <div className="text-muted-foreground rounded-lg border border-dashed p-4 text-center text-sm">
                     暂无配置
                   </div>
                 )}
               </div>
 
-              <div className="rounded-lg border border-dashed p-3 text-muted-foreground text-xs leading-relaxed">
+              <div className="text-muted-foreground rounded-lg border border-dashed p-3 text-xs leading-relaxed">
                 激活配置恒为第 1 顺位，其余按优先级从高到低（在各配置里设置）。某个配置失败后进入冷却 （60s → 5min →
                 30min），冷却期内被跳过，恢复后自动切回。上下文窗口装不下当前请求的配置会被跳过。 指定了模型的 Agent
                 与任务默认不参与轮询。
@@ -537,7 +537,7 @@ function ProfileSheet({
                       <button
                         key={m}
                         type="button"
-                        className="w-full shrink-0 rounded-md px-2 py-1.5 text-left font-mono text-xs hover:bg-accent hover:text-accent-foreground"
+                        className="hover:bg-accent hover:text-accent-foreground w-full shrink-0 rounded-md px-2 py-1.5 text-left font-mono text-xs"
                         onClick={() => {
                           setModel(m);
                           setModelsOpen(false);
@@ -627,7 +627,7 @@ function ProfileSheet({
               />
             </div>
           </div>
-          <p className="-mt-2 text-muted-foreground text-xs">
+          <p className="text-muted-foreground -mt-2 text-xs">
             限速 0 = 不限，全 Agent 共享。上下文窗口单位 K（千 token），0 = 默认 200K，上限 1000（即
             1M）；设太高会导致压缩不触发。
           </p>
@@ -856,7 +856,7 @@ export default function LLMPage() {
     <div className="flex flex-1 flex-col gap-4 md:gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="font-semibold text-xl tracking-tight">LLM</h1>
+          <h1 className="text-xl font-semibold tracking-tight">LLM</h1>
           <p className="text-muted-foreground text-sm">
             全 Agent 共享的格式 / 模型 / 限速配置。点击卡片编辑，星标为当前激活配置。
           </p>
@@ -900,7 +900,7 @@ export default function LLMPage() {
                     }
                   }}
                   className={cn(
-                    "cursor-pointer gap-0 py-4 outline-none transition-colors hover:border-foreground/30",
+                    "hover:border-foreground/30 cursor-pointer gap-0 py-4 transition-colors outline-none",
                     p.is_default && "border-amber-400/50 bg-amber-400/5",
                   )}
                 >
@@ -914,7 +914,7 @@ export default function LLMPage() {
                       />
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-medium text-sm">{p.name}</span>
+                          <span className="truncate text-sm font-medium">{p.name}</span>
                           <Badge variant="outline" className="uppercase">
                             {p.format}
                           </Badge>
@@ -922,11 +922,11 @@ export default function LLMPage() {
                             {h.label}
                           </Badge>
                         </div>
-                        <code className="mt-1 block truncate font-mono text-muted-foreground text-xs">{p.model}</code>
+                        <code className="text-muted-foreground mt-1 block truncate font-mono text-xs">{p.model}</code>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-muted-foreground text-xs">
+                    <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-xs">
                       {p.api_key_hint && <span>{p.api_key_hint}</span>}
                       <span>
                         {p.rate_per_second}/s · {p.rate_per_minute}/min
@@ -971,7 +971,7 @@ export default function LLMPage() {
               );
             })}
             {profiles.length === 0 && (
-              <div className="col-span-full rounded-lg border border-dashed p-10 text-center text-muted-foreground text-sm">
+              <div className="text-muted-foreground col-span-full rounded-lg border border-dashed p-10 text-center text-sm">
                 还没有模型配置，点击右上角「新建」创建第一个。
               </div>
             )}

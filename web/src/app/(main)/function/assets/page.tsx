@@ -78,7 +78,7 @@ function MethodBadge({ method }: { method: string }) {
   return (
     <span
       className={cn(
-        "inline-block rounded px-1.5 py-0.5 font-mono text-[10px] font-semibold leading-none",
+        "inline-block rounded px-1.5 py-0.5 font-mono text-[10px] leading-none font-semibold",
         METHOD_COLOR[m] ?? "bg-muted text-muted-foreground",
       )}
     >
@@ -196,7 +196,7 @@ export default function AssetsPage() {
       setSelected(new Set());
       refresh();
     } catch (e) {
-      toast.error("删除失败：" + String((e as Error)?.message ?? e));
+      toast.error(`删除失败：${String((e as Error)?.message ?? e)}`);
     } finally {
       setDeleting(false);
       setDeleteOpen(false);
@@ -215,7 +215,7 @@ export default function AssetsPage() {
       toast.success(msg);
       refresh();
     } catch (e) {
-      toast.error("删除失败：" + String((e as Error)?.message ?? e));
+      toast.error(`删除失败：${String((e as Error)?.message ?? e)}`);
     } finally {
       setCompanyDeleting(false);
       setCompanyDeleteTarget(null);
@@ -319,7 +319,7 @@ export default function AssetsPage() {
           <h1 className="text-xl font-semibold tracking-tight">资产</h1>
         </div>
         <div className="flex items-center gap-3">
-          <span className="text-sm text-muted-foreground">
+          <span className="text-muted-foreground text-sm">
             共 <span className="tabular-nums">{totalAssets}</span> 项资产
           </span>
           {selected.size > 0 && (
@@ -341,7 +341,7 @@ export default function AssetsPage() {
               <TabsTrigger key={t.key} value={t.key}>
                 <t.icon className="size-3.5" />
                 {t.label}
-                <span className="ml-1 tabular-nums text-muted-foreground">{tabCounts[t.key]}</span>
+                <span className="text-muted-foreground ml-1 tabular-nums">{tabCounts[t.key]}</span>
               </TabsTrigger>
             ))}
           </TabsList>
@@ -352,7 +352,7 @@ export default function AssetsPage() {
           <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
             <div className="min-h-0 flex-1 overflow-auto">
               <Table>
-                <TableHeader className="sticky top-0 z-10 bg-card">
+                <TableHeader className="bg-card sticky top-0 z-10">
                   <TableRow>
                     <TableHead>企业</TableHead>
                     <TableHead className="w-24 text-right">资产数</TableHead>
@@ -369,7 +369,7 @@ export default function AssetsPage() {
                           <span className="font-medium">{c.name}</span>
                         </div>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-sm">{c.asset_count}</TableCell>
+                      <TableCell className="text-right text-sm tabular-nums">{c.asset_count}</TableCell>
                       <TableCell>
                         {c.scope?.length ? (
                           <div className="flex flex-wrap gap-1">
@@ -380,7 +380,7 @@ export default function AssetsPage() {
                             ))}
                           </div>
                         ) : (
-                          <span className="text-xs text-muted-foreground">未设置范围</span>
+                          <span className="text-muted-foreground text-xs">未设置范围</span>
                         )}
                       </TableCell>
                       <TableCell className="text-right">
@@ -390,7 +390,7 @@ export default function AssetsPage() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-7 text-muted-foreground hover:text-destructive"
+                            className="text-muted-foreground hover:text-destructive size-7"
                             onClick={() => {
                               setCompanyDeleteTarget(c);
                               setCompanyDeleteAssets(false);
@@ -405,7 +405,7 @@ export default function AssetsPage() {
                   ))}
                   {companies.length === 0 && (
                     <TableRow>
-                      <TableCell colSpan={4} className="py-10 text-center text-sm text-muted-foreground">
+                      <TableCell colSpan={4} className="text-muted-foreground py-10 text-center text-sm">
                         还没有企业。点击右上角「新增企业」并填写资产范围，系统会自动认领命中的资产。
                       </TableCell>
                     </TableRow>
@@ -445,7 +445,7 @@ export default function AssetsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
+                    className="text-muted-foreground hover:text-destructive size-7"
                     onClick={() => openDelete([a.id])}
                     aria-label={`删除资产 ${a.domain || a.id}`}
                   >
@@ -492,7 +492,7 @@ export default function AssetsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
+                    className="text-muted-foreground hover:text-destructive size-7"
                     onClick={() => openDelete([a.id])}
                     aria-label={`删除资产 ${a.ip || a.id}`}
                   >
@@ -534,7 +534,7 @@ export default function AssetsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
+                    className="text-muted-foreground hover:text-destructive size-7"
                     onClick={() => openDelete([a.id])}
                     aria-label={`删除资产 ${a.domain || a.id}`}
                   >
@@ -574,7 +574,7 @@ export default function AssetsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
+                    className="text-muted-foreground hover:text-destructive size-7"
                     onClick={() => openDelete([a.id])}
                     aria-label={`删除资产 ${a.app_name || a.id}`}
                   >
@@ -651,14 +651,14 @@ export default function AssetsPage() {
                   </TableCell>
                   <TableCell>
                     {(a.auth ?? []).length === 0 ? (
-                      <span className="text-xs text-muted-foreground">—</span>
+                      <span className="text-muted-foreground text-xs">—</span>
                     ) : (
                       (a.auth ?? []).map((authItem, i) => {
                         const item = authItem as Record<string, string>;
                         const label = item.type || item.username || "认证";
                         return (
                           <span key={i} className="inline-flex items-center gap-1 text-[11px]">
-                            <KeyRoundIcon className="size-3 text-muted-foreground" />
+                            <KeyRoundIcon className="text-muted-foreground size-3" />
                             <span className="font-mono">{label}</span>
                           </span>
                         );
@@ -669,7 +669,7 @@ export default function AssetsPage() {
                     <Button
                       variant="ghost"
                       size="icon"
-                      className="size-7 text-muted-foreground hover:text-destructive"
+                      className="text-muted-foreground hover:text-destructive size-7"
                       onClick={() => openDelete([a.id])}
                       aria-label={`删除资产 ${a.url || a.id}`}
                     >
@@ -721,7 +721,7 @@ export default function AssetsPage() {
                   <Button
                     variant="ghost"
                     size="icon"
-                    className="size-7 text-muted-foreground hover:text-destructive"
+                    className="text-muted-foreground hover:text-destructive size-7"
                     onClick={() => openDelete([a.id])}
                     aria-label={`删除资产 ${a.url || a.id}`}
                   >
@@ -776,7 +776,7 @@ export default function AssetsPage() {
                 <p>此操作将永久删除该企业及其资产范围配置，不可撤销。</p>
                 <label
                   htmlFor="delete-assets-opt"
-                  className="flex cursor-pointer items-center gap-2.5 rounded-md border p-3 hover:bg-muted/50"
+                  className="hover:bg-muted/50 flex cursor-pointer items-center gap-2.5 rounded-md border p-3"
                 >
                   <Checkbox
                     id="delete-assets-opt"
@@ -785,7 +785,7 @@ export default function AssetsPage() {
                   />
                   <span className="text-sm leading-snug">
                     同时删除该企业下的所有资产
-                    <span className="block text-xs text-muted-foreground">不勾选则保留资产，仅取消归属关系</span>
+                    <span className="text-muted-foreground block text-xs">不勾选则保留资产，仅取消归属关系</span>
                   </span>
                 </label>
               </div>
@@ -846,9 +846,9 @@ function AssetCard({
 
   return (
     <Card className="flex min-h-0 flex-1 flex-col overflow-hidden py-0">
-      <div className="min-h-0 flex-1 overflow-auto scrollbar-thin scrollbar-track-transparent">
+      <div className="min-h-0 flex-1 scrollbar-thin scrollbar-track-transparent overflow-auto">
         <Table>
-          <TableHeader className="sticky top-0 z-10 bg-card">
+          <TableHeader className="bg-card sticky top-0 z-10">
             <TableRow>
               {cols.map((c, i) =>
                 c === "" && i === 0 && onToggleAll ? (
@@ -869,7 +869,7 @@ function AssetCard({
               childRows
             ) : (
               <TableRow>
-                <TableCell colSpan={cols.length} className="py-12 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={cols.length} className="text-muted-foreground py-12 text-center text-sm">
                   {loaded ? "暂无数据。" : "加载中…"}
                 </TableCell>
               </TableRow>
@@ -878,7 +878,7 @@ function AssetCard({
         </Table>
       </div>
       {total > 0 && (
-        <div className="flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex shrink-0 items-center gap-2 border-t px-3 py-1.5 text-xs">
           <Select value={String(size)} onValueChange={(v) => onSize(Number(v))}>
             <SelectTrigger size="sm" className="h-7 w-24">
               <SelectValue />
@@ -929,7 +929,7 @@ function AssetCard({
 
 function Chips({ items, mono }: { items: string[]; mono?: boolean }) {
   const clean = items.filter(Boolean);
-  if (clean.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
+  if (clean.length === 0) return <span className="text-muted-foreground text-xs">—</span>;
   return (
     <div className="flex flex-wrap gap-1">
       {clean.map((s, i) => (

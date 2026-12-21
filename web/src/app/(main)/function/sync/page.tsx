@@ -37,7 +37,7 @@ export default function AssetSyncPage() {
   return (
     <div className="p-4 md:p-6">
       <div className="mb-4">
-        <h1 className="font-semibold text-xl">资产同步</h1>
+        <h1 className="text-xl font-semibold">资产同步</h1>
         <p className="text-muted-foreground text-sm">从外部数据源同步资产入库</p>
       </div>
       <Tabs defaultValue="scopesentry">
@@ -78,7 +78,7 @@ function ScopeSentryPanel() {
         <SyncWorkbench />
       ) : (
         <Card>
-          <CardContent className="py-8 text-center text-muted-foreground text-sm">
+          <CardContent className="text-muted-foreground py-8 text-center text-sm">
             数据源就绪后即可选择项目 / 任务进行同步。
           </CardContent>
         </Card>
@@ -158,12 +158,12 @@ function DataSourceCard({
         ) : (
           <>
             {!status.configured && (
-              <p className="text-amber-600 text-sm dark:text-amber-500">
+              <p className="text-sm text-amber-600 dark:text-amber-500">
                 数据源已创建但未配置，请填写 MCP 地址与 API Key 后启用。
               </p>
             )}
             {status.configured && !status.enabled && (
-              <p className="text-amber-600 text-sm dark:text-amber-500">数据源已配置但未启用，保存后将自动启用。</p>
+              <p className="text-sm text-amber-600 dark:text-amber-500">数据源已配置但未启用，保存后将自动启用。</p>
             )}
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1.5">
@@ -291,7 +291,7 @@ function SyncWorkbench() {
     if (loading) {
       return (
         <TableRow>
-          <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
+          <TableCell colSpan={4} className="text-muted-foreground py-8 text-center text-sm">
             加载中…
           </TableCell>
         </TableRow>
@@ -300,7 +300,7 @@ function SyncWorkbench() {
     if (rows.length === 0) {
       return (
         <TableRow>
-          <TableCell colSpan={4} className="py-8 text-center text-muted-foreground text-sm">
+          <TableCell colSpan={4} className="text-muted-foreground py-8 text-center text-sm">
             无数据
           </TableCell>
         </TableRow>
@@ -356,7 +356,7 @@ function SyncWorkbench() {
 
         {/* 资产类型 + 选项 */}
         <div className="flex flex-wrap items-center gap-4">
-          <span className="font-medium text-sm">同步资产：</span>
+          <span className="text-sm font-medium">同步资产：</span>
           {ASSET_TYPES.map((t) => (
             <label key={t.key} htmlFor={`at-${t.key}`} className="flex items-center gap-1.5 text-sm">
               <Checkbox
@@ -378,7 +378,7 @@ function SyncWorkbench() {
         {/* 搜索 + 操作 */}
         <div className="flex items-center gap-2">
           <div className="relative max-w-xs flex-1">
-            <SearchIcon className="absolute top-1/2 left-2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <SearchIcon className="text-muted-foreground absolute top-1/2 left-2 size-4 -translate-y-1/2" />
             <Input
               className="pl-8"
               placeholder={dimension === "project" ? "搜索项目名" : "搜索任务名"}
@@ -455,7 +455,7 @@ function SyncResult({ result }: { result: Awaited<ReturnType<typeof api.ssSync>>
   const synced = result.synced ?? {};
   const labels: Record<string, string> = { subdomain: "子域名", service: "服务", app: "App", ip: "IP" };
   return (
-    <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-sm">
+    <div className="bg-muted/40 space-y-2 rounded-md border p-3 text-sm">
       <div className="flex flex-wrap gap-3">
         {Object.entries(synced).map(([k, v]) => (
           <Badge key={k} variant="secondary">
@@ -474,7 +474,7 @@ function SyncResult({ result }: { result: Awaited<ReturnType<typeof api.ssSync>>
         </ul>
       )}
       {result.errors && result.errors.length > 0 && (
-        <ul className="list-inside list-disc text-destructive">
+        <ul className="text-destructive list-inside list-disc">
           {result.errors.slice(0, 20).map((em) => (
             <li key={em}>{em}</li>
           ))}

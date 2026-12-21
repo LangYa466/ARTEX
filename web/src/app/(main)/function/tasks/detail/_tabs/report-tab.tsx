@@ -50,20 +50,20 @@ export function ReportTab({ taskId }: { taskId: string }) {
   let content: React.ReactNode;
   if (loading) {
     content = (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm">
         <FileTextIcon className="size-8 opacity-40" />
         加载中…
       </div>
     );
   } else if (report) {
     content = (
-      <div className="max-h-[60vh] overflow-auto rounded-md border bg-muted/20 p-4">
+      <div className="bg-muted/20 max-h-[60vh] overflow-auto rounded-md border p-4">
         <Markdown text={report} />
       </div>
     );
   } else {
     content = (
-      <div className="flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-muted-foreground text-sm">
+      <div className="text-muted-foreground flex flex-col items-center justify-center gap-2 rounded-md border border-dashed py-16 text-sm">
         <FileTextIcon className="size-8 opacity-40" />
         暂无报告
       </div>

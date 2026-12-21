@@ -193,8 +193,18 @@ export function sseUrl(path: string): string {
       ? `${window.location.protocol}//${window.location.hostname}:8787`
       : "");
   const token = getToken();
+  // Same-origin SSE uses the artex_token cookie; only cross-origin dev streams
+  // need the query token because EventSource cannot set an Authorization header.
+  let crossOrigin = false;
+  if (base !== "" && typeof window !== "undefined") {
+    try {
+      crossOrigin = new URL(base, window.location.href).origin !== window.location.origin;
+    } catch {
+      crossOrigin = true;
+    }
+  }
   const sep = path.includes("?") ? "&" : "?";
-  return token ? `${base}${path}${sep}token=${encodeURIComponent(token)}` : `${base}${path}`;
+  return token && crossOrigin ? `${base}${path}${sep}token=${encodeURIComponent(token)}` : `${base}${path}`;
 }
 
 const get = <T>(p: string) => http<T>(p);
@@ -239,9 +249,13 @@ export const api = {
   // ---- auth ----
   authStatus: () => get<{ initialized: boolean }>("/auth/status"),
   login: (username: string, password: string) => post<{ token: string }>("/auth/login", { username, password }),
-  initPassword: (password: string) => post<{ token: string }>("/auth/init", { password }),
+  initPassword: (password: string, setup_token: string) =>
+    post<{ token: string }>("/auth/init", { password, setup_token }),
   changePassword: (oldPassword: string, newPassword: string) =>
-    post<{ ok: boolean }>("/auth/change-password", { old_password: oldPassword, new_password: newPassword }),
+    post<{ ok: boolean; token?: string }>("/auth/change-password", {
+      old_password: oldPassword,
+      new_password: newPassword,
+    }),
 
   // ---- tasks ----
   tasks: () =>
@@ -753,7 +767,7 @@ export const api = {
   intentsPage: (task: string, before = 0, limit = 300) => {
     const q = new URLSearchParams({ limit: String(limit) });
     if (task) q.set("task", task);
-    q.set("before", String(before > 0 ? before : 0));
+    q.set("before", String(Math.max(before, 0)));
     q.set("page", "1"); // marker so the backend returns the paged {items,has_more} shape
     return get<{ items: TaskNode[]; has_more: boolean }>(`/exploration/intents?${q.toString()}`).then((r) => ({
       items: arr(r.items),
@@ -770,6 +784,17 @@ export const api = {
   // Start a fresh main-agent session segment (does not touch the task's graph/assets/goal).
   newMainSession: (task: string) =>
     post<{ seq: number; created_at: string; current: number }>(`/exploration/main-session/new${tq(task)}`),
+  // Edit one human turn and resend it (drops later turns in that segment).
+  editMainMessage: (seq: number, message: string, task?: string, seg?: number) =>
+    post<{ status?: string; mode: string; reply?: string; seg?: number }>(
+      `/exploration/main-messages/${seq}/edit${tq(task)}`,
+      { message, seg },
+    ),
+  // Summarize a main-agent segment into a new segment.
+  compressMainSession: (task?: string, seg?: number) =>
+    post<{ seq: number; created_at: string; current: number }>(`/exploration/main-session/compress${tq(task)}`, {
+      seg,
+    }),
 
   // ---- traffic / audit / report / chat ----
   audit: (task?: string) => get<Audit>(`/audit${tq(task)}`),
@@ -825,8 +850,7 @@ export const api = {
   // 渠道是多实例资源（同一类型可配多个机器人、各有过滤规则），因此独立成组，
   // 不塞进扁平的 settings 键值里。
   notifyMeta: () => get<NotificationMeta>(`/notify/meta`),
-  notifyChannels: () =>
-    get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
+  notifyChannels: () => get<{ channels: NotificationChannel[] }>(`/notify/channels`).then((r) => arr(r.channels)),
   notifyCreateChannel: (payload: {
     name: string;
     kind: string;

@@ -33,7 +33,7 @@ function StartLine({ line }: { line: string }) {
   if (request) {
     return (
       <>
-        <span className="font-semibold text-primary">{request[1]}</span>
+        <span className="text-primary font-semibold">{request[1]}</span>
         {request[2]}
         <span className="text-chart-2">{request[3]}</span>
         {request[4]}
@@ -143,8 +143,8 @@ export function HttpCodeBlock({ raw }: { raw: string }) {
   };
 
   return (
-    <div className="relative mx-3 my-4 overflow-hidden rounded-md border bg-background shadow-xs">
-      <div className="absolute top-2 right-2 flex items-center gap-0.5 rounded-md border bg-background/95 p-0.5 shadow-xs">
+    <div className="bg-background relative mx-3 my-4 overflow-hidden rounded-md border shadow-xs">
+      <div className="bg-background/95 absolute top-2 right-2 flex items-center gap-0.5 rounded-md border p-0.5 shadow-xs">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -182,7 +182,7 @@ export function HttpCodeBlock({ raw }: { raw: string }) {
         aria-multiline="true"
         aria-readonly="true"
         tabIndex={0}
-        className="max-h-[calc(100vh-15rem)] min-w-0 overflow-auto bg-background py-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="bg-background focus-visible:ring-ring max-h-[calc(100vh-15rem)] min-w-0 overflow-auto py-3 font-mono text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset"
         onKeyDown={(event) => {
           if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "a") return;
           event.preventDefault();
@@ -198,7 +198,7 @@ export function HttpCodeBlock({ raw }: { raw: string }) {
           <div
             key={`${index}-${line}`}
             data-line={index + 1}
-            className="grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] leading-relaxed before:sticky before:left-0 before:self-stretch before:border-r before:bg-muted/20 before:px-1 before:text-right before:text-muted-foreground/60 before:content-[attr(data-line)]"
+            className="before:bg-muted/20 before:text-muted-foreground/60 grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] leading-relaxed before:sticky before:left-0 before:self-stretch before:border-r before:px-1 before:text-right before:content-[attr(data-line)]"
           >
             <code
               className={cn(

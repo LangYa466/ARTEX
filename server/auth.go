@@ -2,13 +2,16 @@ package server
 
 import (
 	"crypto/rand"
+	"crypto/subtle"
 	"fmt"
 	"log"
 	"math/big"
+	"net"
 	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -27,7 +30,117 @@ const (
 	// ErrPasswordTooLong，提前挡掉好过让用户收到一句含义不明的「密码加密失败」。
 	minPasswordRunes = 8
 	maxPasswordBytes = 72
+
+	authMaxRequestBytes = 16 << 10
+	authMaxFailures     = 10
+	authFailWindow      = 15 * time.Minute
 )
+
+// loginAttempt tracks failures per client IP in a fixed window so password
+// guessing cannot run unbounded against the single admin account.
+type loginAttempt struct {
+	failures int
+	start    time.Time
+}
+
+var loginAttempts = struct {
+	mu   sync.Mutex
+	byIP map[string]*loginAttempt
+}{byIP: map[string]*loginAttempt{}}
+
+func clientIP(r *http.Request) string {
+	host, _, err := net.SplitHostPort(strings.TrimSpace(r.RemoteAddr))
+	if err != nil || host == "" {
+		host = strings.TrimSpace(r.RemoteAddr)
+	}
+	if host == "" {
+		return "unknown"
+	}
+	if trustedProxyHost(host) {
+		// Use the right-most X-Forwarded-For entry (appended by the nearest
+		// trusted proxy) so a client-supplied spoofed prefix cannot rotate buckets.
+		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				candidate := strings.TrimSpace(parts[i])
+				if net.ParseIP(candidate) != nil {
+					return candidate
+				}
+			}
+		}
+		if real := strings.TrimSpace(r.Header.Get("X-Real-IP")); net.ParseIP(real) != nil {
+			return real
+		}
+	}
+	return host
+}
+
+func trustedProxyHost(host string) bool {
+	ip := net.ParseIP(host)
+	if ip == nil {
+		return strings.EqualFold(host, "localhost")
+	}
+	if ip.IsLoopback() {
+		return true
+	}
+	// Extra trusted reverse-proxy addresses/CIDRs (comma separated).
+	for _, entry := range strings.Split(os.Getenv("ARTEX_TRUSTED_PROXIES"), ",") {
+		entry = strings.TrimSpace(entry)
+		if entry == "" {
+			continue
+		}
+		if strings.Contains(entry, "/") {
+			if _, network, err := net.ParseCIDR(entry); err == nil && network.Contains(ip) {
+				return true
+			}
+			continue
+		}
+		if allowed := net.ParseIP(entry); allowed != nil && allowed.Equal(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+func loginAttemptAllowed(ip string) bool {
+	loginAttempts.mu.Lock()
+	defer loginAttempts.mu.Unlock()
+	now := time.Now()
+	entry := loginAttempts.byIP[ip]
+	if entry == nil || now.Sub(entry.start) >= authFailWindow {
+		if entry != nil {
+			delete(loginAttempts.byIP, ip)
+		}
+		return true
+	}
+	return entry.failures < authMaxFailures
+}
+
+func noteLoginFailure(ip string) {
+	loginAttempts.mu.Lock()
+	defer loginAttempts.mu.Unlock()
+	now := time.Now()
+	entry := loginAttempts.byIP[ip]
+	if entry == nil || now.Sub(entry.start) >= authFailWindow {
+		loginAttempts.byIP[ip] = &loginAttempt{failures: 1, start: now}
+	} else {
+		entry.failures++
+	}
+	// Keep the map bounded against a flood of spoofed RemoteAddr values.
+	if len(loginAttempts.byIP) > 1024 {
+		for key, old := range loginAttempts.byIP {
+			if now.Sub(old.start) >= authFailWindow {
+				delete(loginAttempts.byIP, key)
+			}
+		}
+	}
+}
+
+func clearLoginFailures(ip string) {
+	loginAttempts.mu.Lock()
+	delete(loginAttempts.byIP, ip)
+	loginAttempts.mu.Unlock()
+}
 
 // errDataSourceUnavailable 是密码相关读操作失败时统一的回复。这些 handler 绝不能
 // 把"读不到"当成"没有设置"：authInit 曾因此在数据库报错时放行，让未认证请求覆盖
@@ -43,6 +156,32 @@ func validatePassword(pw string) string {
 		return fmt.Sprintf("密码长度不能超过 %d 字节", maxPasswordBytes)
 	}
 	return ""
+}
+
+// randomSetupToken generates the one-time first-run /setup token printed at
+// startup (when ARTEX_SETUP_TOKEN is not set). It gates unauthenticated init.
+func randomSetupToken() (string, error) {
+	buf := make([]byte, 24)
+	for i := range buf {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(keyChars))))
+		if err != nil {
+			return "", err
+		}
+		buf[i] = keyChars[n.Int64()]
+	}
+	return string(buf), nil
+}
+
+func generateSigningKey() ([]byte, error) {
+	buf := make([]byte, 32)
+	for i := range buf {
+		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(keyChars))))
+		if err != nil {
+			return nil, fmt.Errorf("generate jwt key: %w", err)
+		}
+		buf[i] = keyChars[n.Int64()]
+	}
+	return buf, nil
 }
 
 // loadOrCreateJWTKey reads the 32-byte signing key from keyDir/jwt.key. keyDir is
@@ -68,18 +207,63 @@ func loadOrCreateJWTKey(keyDir, dataDir string) ([]byte, error) {
 	if data, err := os.ReadFile(path); err == nil && len(strings.TrimSpace(string(data))) >= 32 {
 		return []byte(strings.TrimSpace(string(data))), nil
 	}
-	buf := make([]byte, 32)
-	for i := range buf {
-		n, err := rand.Int(rand.Reader, big.NewInt(int64(len(keyChars))))
-		if err != nil {
-			return nil, fmt.Errorf("generate jwt key: %w", err)
-		}
-		buf[i] = keyChars[n.Int64()]
+	buf, err := generateSigningKey()
+	if err != nil {
+		return nil, err
 	}
 	if err := os.WriteFile(path, buf, 0600); err != nil {
 		return nil, fmt.Errorf("write jwt key: %w", err)
 	}
 	log.Printf("[auth] 新 JWT key 已写入 %s", path)
+	return buf, nil
+}
+
+func (s *Server) signingKey() []byte {
+	s.jwtMu.RLock()
+	defer s.jwtMu.RUnlock()
+	return s.jwtKey
+}
+
+// rotateJWTKey issues and persists a fresh signing key. Every token signed with
+// the previous key stops verifying immediately.
+func (s *Server) rotateJWTKey() ([]byte, error) {
+	buf, err := generateSigningKey()
+	if err != nil {
+		return nil, err
+	}
+	s.jwtMu.Lock()
+	defer s.jwtMu.Unlock()
+	if s.jwtKeyPath != "" {
+		dir := filepath.Dir(s.jwtKeyPath)
+		if err := os.MkdirAll(dir, 0o755); err != nil {
+			return nil, err
+		}
+		tmp, err := os.CreateTemp(dir, ".jwt.key-*")
+		if err != nil {
+			return nil, err
+		}
+		name := tmp.Name()
+		cleanup := func() { _ = os.Remove(name) }
+		if err := tmp.Chmod(0o600); err != nil {
+			_ = tmp.Close()
+			cleanup()
+			return nil, err
+		}
+		if _, err := tmp.Write(buf); err != nil {
+			_ = tmp.Close()
+			cleanup()
+			return nil, err
+		}
+		if err := tmp.Close(); err != nil {
+			cleanup()
+			return nil, err
+		}
+		if err := os.Rename(name, s.jwtKeyPath); err != nil {
+			cleanup()
+			return nil, err
+		}
+	}
+	s.jwtKey = buf
 	return buf, nil
 }
 
@@ -95,16 +279,16 @@ func signJWT(key []byte) (string, error) {
 // verifyJWT returns true when tokenStr is a valid, non-expired HS256 token.
 func verifyJWT(tokenStr string, key []byte) bool {
 	t, err := jwt.Parse(tokenStr, func(t *jwt.Token) (any, error) {
-		if _, ok := t.Method.(*jwt.SigningMethodHMAC); !ok {
+		if t.Method.Alg() != jwt.SigningMethodHS256.Alg() {
 			return nil, fmt.Errorf("unexpected signing method")
 		}
 		return key, nil
-	})
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithSubject("ARTEX"))
 	return err == nil && t.Valid
 }
 
-// extractToken reads the JWT from Authorization: Bearer header,
-// artex_token cookie, or ?token= query param (for SSE connections).
+// extractToken reads the JWT from Authorization: Bearer header, artex_token
+// cookie, or (only for SSE endpoints that cannot set headers) ?token=.
 func extractToken(r *http.Request) string {
 	if h := r.Header.Get("Authorization"); strings.HasPrefix(h, "Bearer ") {
 		return strings.TrimPrefix(h, "Bearer ")
@@ -112,7 +296,14 @@ func extractToken(r *http.Request) string {
 	if c, err := r.Cookie("artex_token"); err == nil && c.Value != "" {
 		return c.Value
 	}
-	return r.URL.Query().Get("token")
+	if isSSEPath(r.URL.Path) {
+		return r.URL.Query().Get("token")
+	}
+	return ""
+}
+
+func isSSEPath(p string) bool {
+	return strings.HasSuffix(p, "/stream") || strings.HasSuffix(p, "/events")
 }
 
 // requireAuth wraps h with JWT validation.
@@ -129,7 +320,7 @@ func (s *Server) requireAuth(h http.Handler) http.Handler {
 			writeErr(w, 401, "未授权")
 			return
 		}
-		if !verifyJWT(tok, s.jwtKey) {
+		if !verifyJWT(tok, s.signingKey()) {
 			writeErr(w, 401, "token 无效或已过期")
 			return
 		}
@@ -169,11 +360,17 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "密码已设置")
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, authMaxRequestBytes)
 	var req struct {
-		Password string `json:"password"`
+		Password   string `json:"password"`
+		SetupToken string `json:"setup_token"`
 	}
 	if err := decode(r, &req); err != nil || req.Password == "" {
 		writeErr(w, 400, "密码不能为空")
+		return
+	}
+	if s.setupToken == "" || subtle.ConstantTimeCompare([]byte(req.SetupToken), []byte(s.setupToken)) != 1 {
+		writeErr(w, 403, "初始化令牌无效（请查看服务器启动日志中的初始化令牌，或使用 ARTEX_SETUP_TOKEN）")
 		return
 	}
 	if msg := validatePassword(req.Password); msg != "" {
@@ -197,7 +394,7 @@ func (s *Server) authInit(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 403, "密码已设置")
 		return
 	}
-	tok, err := signJWT(s.jwtKey)
+	tok, err := signJWT(s.signingKey())
 	if err != nil {
 		writeErr(w, 500, "token 生成失败")
 		return
@@ -213,10 +410,11 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
-	if !verifyJWT(extractToken(r), s.jwtKey) {
+	if !verifyJWT(extractToken(r), s.signingKey()) {
 		writeErr(w, 401, "未授权")
 		return
 	}
+	r.Body = http.MaxBytesReader(w, r.Body, authMaxRequestBytes)
 	var req struct {
 		OldPassword string `json:"old_password"`
 		NewPassword string `json:"new_password"`
@@ -255,7 +453,25 @@ func (s *Server) authChangePassword(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 500, "保存失败: "+err.Error())
 		return
 	}
-	writeJSON(w, 200, map[string]any{"ok": true})
+	// Invalidate every previously issued token by rotating the signing key, then
+	// hand the caller a fresh token so their current session stays logged in.
+	newKey, err := s.rotateJWTKey()
+	if err != nil {
+		log.Printf("[auth] rotate JWT key after password change: %v", err)
+		if restoreErr := pg.SetSetting(authPassKey, hash); restoreErr != nil {
+			log.Printf("[auth] restore password hash after rotation failure: %v", restoreErr)
+			writeErr(w, 500, "密码已修改，但签名密钥轮换失败；请检查磁盘并重新登录")
+			return
+		}
+		writeErr(w, 500, "修改失败：签名密钥轮换失败，原密码保持不变")
+		return
+	}
+	tok, err := signJWT(newKey)
+	if err != nil {
+		writeErr(w, 500, "密码已修改，但 token 生成失败；请重新登录")
+		return
+	}
+	writeJSON(w, 200, map[string]any{"ok": true, "token": tok})
 }
 
 // POST /api/auth/login — validates username/password and returns a JWT.
@@ -264,6 +480,13 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 	if pg == nil {
 		return
 	}
+	ip := clientIP(r)
+	if !loginAttemptAllowed(ip) {
+		w.Header().Set("Retry-After", "900")
+		writeErr(w, http.StatusTooManyRequests, "登录尝试过于频繁，请稍后再试")
+		return
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, authMaxRequestBytes)
 	var req struct {
 		Username string `json:"username"`
 		Password string `json:"password"`
@@ -273,6 +496,7 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Username != "ARTEX" {
+		noteLoginFailure(ip)
 		writeErr(w, 401, "用户名或密码错误")
 		return
 	}
@@ -286,10 +510,12 @@ func (s *Server) authLogin(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := bcrypt.CompareHashAndPassword([]byte(hash), []byte(req.Password)); err != nil {
+		noteLoginFailure(ip)
 		writeErr(w, 401, "用户名或密码错误")
 		return
 	}
-	tok, err := signJWT(s.jwtKey)
+	clearLoginFailures(ip)
+	tok, err := signJWT(s.signingKey())
 	if err != nil {
 		writeErr(w, 500, "token 生成失败")
 		return

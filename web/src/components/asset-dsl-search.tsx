@@ -338,7 +338,7 @@ export function AssetDslSearch({
   return (
     <div className="flex flex-col gap-1">
       <div className="relative max-w-lg">
-        <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+        <SearchIcon className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2" />
         <Input
           ref={inputRef}
           placeholder="DSL 搜索：domain=example AND status_code>=400"
@@ -351,7 +351,7 @@ export function AssetDslSearch({
           className="h-8 pl-8 font-mono text-xs"
         />
         {open && suggestions.length > 0 && (
-          <div className="absolute top-full left-0 z-50 mt-1 w-max min-w-full max-w-sm rounded-md border bg-popover py-1 shadow-md">
+          <div className="bg-popover absolute top-full left-0 z-50 mt-1 w-max max-w-sm min-w-full rounded-md border py-1 shadow-md">
             {suggestions.map((s, i) => (
               <button
                 type="button"
@@ -367,14 +367,14 @@ export function AssetDslSearch({
                 }}
               >
                 <span className={cn("shrink-0 font-mono text-xs font-semibold", KIND_STYLE[s.kind])}>{s.label}</span>
-                <span className="text-xs text-muted-foreground">{s.desc}</span>
+                <span className="text-muted-foreground text-xs">{s.desc}</span>
               </button>
             ))}
           </div>
         )}
       </div>
       {query.trim() && !open && (
-        <p className="pl-1 text-[11px] text-muted-foreground">
+        <p className="text-muted-foreground pl-1 text-[11px]">
           {loading ? "搜索中…" : error ? <span className="text-destructive">{error}</span> : `找到 ${count ?? 0} 条`}
         </p>
       )}

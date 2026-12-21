@@ -79,7 +79,7 @@ cd ARTEX
 - **① 全部 Docker**：填一个 Postgres 密码（可回车随机）→ 自动写 `.env` → `docker compose up -d`。
 - **② 本地运行**：选数据库（连已有 / 用 Docker 起一个）→ 生成 `config.json` → `go` 编译内嵌单二进制 → 启动。
 
-装好后打开 **http://localhost:8787**（首次进入 `/setup` 设置管理员密码）。
+装好后打开 **http://localhost:8787**（首次进入 `/setup`：填写服务器启动日志打印的「首次初始化令牌」，Docker 部署用 `docker compose logs artex` 查看；也可启动前用环境变量 `ARTEX_SETUP_TOKEN` 指定该令牌。再设置管理员密码）。
 
 ### 方式二：Docker Compose（手动）
 

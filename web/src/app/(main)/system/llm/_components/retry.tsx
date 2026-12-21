@@ -188,11 +188,11 @@ export function RetryRuleFields({
         </div>
         {/* 哪些错误会走到这层，具体到状态码——填了旋钮却看不到效果，多半是错误压根不落在这层。 */}
         <p className="text-muted-foreground text-xs">
-          <span className="font-medium text-foreground">触发</span>：{meta.trigger}
+          <span className="text-foreground font-medium">触发</span>：{meta.trigger}
         </p>
         {!compact && meta.skips && (
           <p className="text-muted-foreground text-xs">
-            <span className="font-medium text-foreground">不走这层</span>：{meta.skips}
+            <span className="text-foreground font-medium">不走这层</span>：{meta.skips}
           </p>
         )}
         {!compact && <p className="text-muted-foreground text-xs">{meta.desc}</p>}
@@ -302,7 +302,7 @@ export function RetryPolicyPanel() {
 
   if (loading) {
     return (
-      <div className="flex items-center gap-2 rounded-lg border border-dashed p-10 text-muted-foreground text-sm">
+      <div className="text-muted-foreground flex items-center gap-2 rounded-lg border border-dashed p-10 text-sm">
         <Loader2Icon className="size-4 animate-spin" /> 读取重试策略…
       </div>
     );
@@ -310,7 +310,7 @@ export function RetryPolicyPanel() {
 
   return (
     <div className="grid gap-4">
-      <div className="rounded-lg border bg-muted/30 p-3 text-muted-foreground text-xs leading-relaxed">
+      <div className="bg-muted/30 text-muted-foreground rounded-lg border p-3 text-xs leading-relaxed">
         一次模型调用的失败会依次经过五层重试，由内到外：
         <span className="text-foreground"> 建连 → 空响应 → 同 provider 安全窗口 → 轮询熔断 → 意图重跑</span>
         。内层用尽才轮到外层，所以次数是

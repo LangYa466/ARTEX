@@ -1750,6 +1750,60 @@ func (s *ExplorationStore) ActivityDetail(id int64) (string, error) {
 	return d.String, err
 }
 
+// ActivityByID returns one activity row including its detail blob, or nil when
+// the id does not belong to this exploration.
+func (s *ExplorationStore) ActivityByID(id int64) (*Activity, error) {
+	var a Activity
+	var detail sql.NullString
+	err := s.db.QueryRow(`SELECT id, node_id, COALESCE(worker,''), COALESCE(kind,''), COALESCE(tool,''),
+		COALESCE(tool_use_id,''), is_error, COALESCE(summary,''), detail, metadata, created_at,
+		input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, main_seg
+		FROM activity WHERE exploration_id=$1 AND id=$2`, s.expID, id).Scan(
+		&a.ID, &a.NodeID, &a.Worker, &a.Kind, &a.Tool, &a.ToolUseID, &a.IsError, &a.Summary, &detail, &a.Metadata,
+		&a.CreatedAt, &a.InputTokens, &a.OutputTokens, &a.CacheReadTokens, &a.CacheWriteTokens, &a.MainSeg)
+	if err == sql.ErrNoRows {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	a.Detail = detail.String
+	return &a, nil
+}
+
+// DeleteMainActivitiesFrom removes a main-agent turn and every later activity row
+// in the same conversation segment (edit-and-resend truncates the suffix).
+func (s *ExplorationStore) DeleteMainActivitiesFrom(seg int, fromID int64) (int64, error) {
+	res, err := s.db.Exec(`DELETE FROM activity
+		WHERE exploration_id=$1 AND worker='mainagent' AND COALESCE(main_seg,0)=$2 AND id >= $3`, s.expID, seg, fromID)
+	if err != nil {
+		return 0, err
+	}
+	n, _ := res.RowsAffected()
+	return n, nil
+}
+
+// DeleteMainSession removes a freshly created segment row when seeding it fails.
+func (s *ExplorationStore) DeleteMainSession(seq int) error {
+	if seq <= 0 {
+		return nil
+	}
+	_, err := s.db.Exec(`DELETE FROM main_sessions WHERE exploration_id=$1 AND seq=$2`, s.expID, seq)
+	return err
+}
+
+// CountMainUserTurnsUpTo counts human turns in one main segment up to id whose
+// summary equals summary. Edit needs it to pick the right occurrence when a user
+// sent the same text more than once.
+func (s *ExplorationStore) CountMainUserTurnsUpTo(seg int, id int64, summary string) (int, error) {
+	var n int
+	err := s.db.QueryRow(`SELECT COUNT(*) FROM activity
+		WHERE exploration_id=$1 AND worker='mainagent' AND kind='user'
+		  AND COALESCE(main_seg,0)=$2 AND id <= $3 AND COALESCE(summary,'')=$4`,
+		s.expID, seg, id, summary).Scan(&n)
+	return n, err
+}
+
 // scanTrace reads the summary-only column set shared by the worker-trace tools
 // (ActivityTrace / ActivityTraceSearch). Detail is never selected here — it is
 // pulled separately, on demand, via ActivityByIDs.

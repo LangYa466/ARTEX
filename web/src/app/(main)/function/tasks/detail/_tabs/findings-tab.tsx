@@ -52,14 +52,14 @@ function Row({
   const [open, setOpen] = React.useState(false);
   return (
     <div className="border-b last:border-b-0">
-      <div className="flex w-full items-center gap-3 px-4 py-3 text-sm hover:bg-accent/40">
+      <div className="hover:bg-accent/40 flex w-full items-center gap-3 px-4 py-3 text-sm">
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
           className="flex min-w-0 flex-1 items-center gap-3 text-left"
         >
           <ChevronRightIcon
-            className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-90")}
+            className={cn("text-muted-foreground size-4 shrink-0 transition-transform", open && "rotate-90")}
           />
           <StatusBadge domain="severity" value={f.severity} dot />
           <div className="flex min-w-0 flex-1 flex-col gap-1">
@@ -71,7 +71,7 @@ function Row({
                 </Badge>
               )}
             </div>
-            <span className="truncate text-xs text-muted-foreground">{f.summary}</span>
+            <span className="text-muted-foreground truncate text-xs">{f.summary}</span>
           </div>
         </button>
         <Badge variant="outline">流量证据 {f.traffic_count ?? 0} 条</Badge>
@@ -80,13 +80,13 @@ function Row({
             {f.assets.slice(0, 2).map((a) => (
               <code
                 key={a.id}
-                className="max-w-[10rem] truncate rounded bg-muted px-1.5 py-0.5 font-mono text-xs"
+                className="bg-muted max-w-[10rem] truncate rounded px-1.5 py-0.5 font-mono text-xs"
                 title={`${a.type} · ${a.label}`}
               >
                 {a.label}
               </code>
             ))}
-            {f.assets.length > 2 && <span className="text-xs text-muted-foreground">+{f.assets.length - 2}</span>}
+            {f.assets.length > 2 && <span className="text-muted-foreground text-xs">+{f.assets.length - 2}</span>}
           </div>
         )}
         {f.finding_id && !f.inherited ? (
@@ -107,7 +107,7 @@ function Row({
         ) : (
           <StatusBadge domain="finding" value={f.status} dot />
         )}
-        <span className="hidden shrink-0 text-xs text-muted-foreground md:block">
+        <span className="text-muted-foreground hidden shrink-0 text-xs md:block">
           {new Date(f.ts).toLocaleString("zh-CN")}
         </span>
         {f.finding_id && (
@@ -127,8 +127,8 @@ function Row({
       </div>
       {open && (
         <div className="bg-muted/30 px-4 pb-4 pl-11">
-          <div className="mb-1 text-xs font-medium text-muted-foreground">证据 / PoC</div>
-          <pre className="overflow-auto rounded-md border bg-background p-3 font-mono text-xs whitespace-pre-wrap">
+          <div className="text-muted-foreground mb-1 text-xs font-medium">证据 / PoC</div>
+          <pre className="bg-background overflow-auto rounded-md border p-3 font-mono text-xs whitespace-pre-wrap">
             {f.evidence}
           </pre>
         </div>
@@ -175,7 +175,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
       toast.success(`已标记为「${statusMeta("finding", next).label}」`);
     } catch (e) {
       setFindings((cur) => cur.map((x) => (x.id === f.id ? { ...x, status: prev } : x)));
-      toast.error("更新失败：" + (e as Error).message);
+      toast.error(`更新失败：${(e as Error).message}`);
     }
   }, []);
 
@@ -190,7 +190,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
   return (
     <Card className="overflow-hidden py-0">
       <CardContent className="px-0">
-        <div className="flex items-center border-b px-4 py-2 text-xs text-muted-foreground">
+        <div className="text-muted-foreground flex items-center border-b px-4 py-2 text-xs">
           <span className="min-w-0 flex-1">漏洞</span>
           <button
             type="button"
@@ -215,7 +215,7 @@ export function FindingsTab({ taskId }: { taskId: string }) {
           <Row key={f.id} f={f} contextTaskId={taskId} onStatus={onStatus} />
         ))}
         {items.length === 0 && (
-          <p className="px-4 py-8 text-center text-sm text-muted-foreground">本任务及直接关联任务暂无确认发现。</p>
+          <p className="text-muted-foreground px-4 py-8 text-center text-sm">本任务及直接关联任务暂无确认发现。</p>
         )}
       </CardContent>
     </Card>

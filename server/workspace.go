@@ -24,17 +24,72 @@ const (
 )
 
 // wsResolve maps a user-supplied relative path to an absolute path INSIDE the work
-// dir. It returns ok=false if the path would escape the root. filepath.Clean on a
-// rooted copy collapses any ".." so nothing can climb above the root.
+// dir. It returns ok=false if the lexical path escapes the root or if any existing
+// component resolves (via symlink) outside the real work dir.
 func (s *Server) wsResolve(rel string) (string, bool) {
-	base := filepath.Clean(s.m.dir)
+	return resolveWithin(s.m.dir, rel)
+}
+
+// resolveWithin confines rel under base both lexically and after resolving any
+// existing symlinks along the path (including dangling symlinks).
+func resolveWithin(base, rel string) (string, bool) {
+	base = filepath.Clean(base)
 	rel = strings.TrimPrefix(strings.TrimSpace(rel), "/")
 	clean := filepath.Clean("/" + rel) // e.g. "/a/../../etc" → "/etc" (still rooted at "/")
 	abs := filepath.Clean(filepath.Join(base, clean))
-	if abs != base && !strings.HasPrefix(abs, base+string(os.PathSeparator)) {
+	if !withinDir(base, abs) {
 		return "", false
 	}
-	return abs, true
+	realBase := base
+	if resolved, err := filepath.EvalSymlinks(base); err == nil {
+		realBase = filepath.Clean(resolved)
+	}
+	// Validate the deepest existing path (or the target itself). New file paths
+	// resolve their parent and must stay inside the real root as well.
+	probe := abs
+	for {
+		resolved, err := filepath.EvalSymlinks(probe)
+		if err == nil {
+			if !withinDir(realBase, resolved) {
+				return "", false
+			}
+			if probe != abs {
+				tail, relErr := filepath.Rel(probe, abs)
+				if relErr != nil || tail == "." {
+					return "", false
+				}
+				if !withinDir(realBase, filepath.Clean(filepath.Join(resolved, tail))) {
+					return "", false
+				}
+			}
+			return abs, true
+		}
+		// A component that exists but cannot be resolved (dangling/looping
+		// symlink) is an escape attempt, not a missing parent to walk past.
+		if _, lerr := os.Lstat(probe); lerr == nil {
+			return "", false
+		}
+		if probe == base {
+			break
+		}
+		parent := filepath.Dir(probe)
+		if parent == probe {
+			break
+		}
+		probe = parent
+	}
+	return "", false
+}
+
+// withinDir reports whether target equals base or is nested under it.
+func withinDir(base, target string) bool {
+	if target == base {
+		return true
+	}
+	if base == string(os.PathSeparator) {
+		return strings.HasPrefix(target, base)
+	}
+	return strings.HasPrefix(target, base+string(os.PathSeparator))
 }
 
 // wsRel renders an absolute path back as a workspace-relative path (forward slashes).

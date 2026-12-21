@@ -43,8 +43,11 @@ type Server struct {
 	engine *Engine
 	ctx    context.Context
 
-	skillDir string // root directory for skill subdirectories
-	jwtKey   []byte // HS256 signing key loaded from / generated into dataDir/jwt.key
+	skillDir   string       // root directory for skill subdirectories
+	setupToken string       // one-time first-run /setup token (never returned by the API)
+	jwtMu      sync.RWMutex // guards jwtKey during password-change key rotation
+	jwtKey     []byte       // HS256 signing key loaded from / generated into keyDir/jwt.key
+	jwtKeyPath string       // persisted signing key path; empty in unit-test servers
 
 	// concMu serializes concurrency-cap decisions (admission + reconcile) so a
 	// scheduler tick and an HTTP settings change / task creation can't both count
@@ -145,12 +148,31 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 	if err != nil {
 		log.Fatalf("[auth] JWT key: %v", err)
 	}
-	s := &Server{m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir, jwtKey: key, chatBusy: map[string]bool{},
-		chatCancel: map[string]context.CancelCauseFunc{}, triggerQ: map[string][]triggeredRun{},
-		triggerActive: map[string]int{}, triggerCfg: map[string]triggerBehavior{},
-		profChatAgents: map[int64]*agent.ChatAgent{},
-		provByProfile:  map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
-		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1)}
+	setupToken := strings.TrimSpace(os.Getenv("ARTEX_SETUP_TOKEN"))
+	if setupToken == "" {
+		setupToken, err = randomSetupToken()
+		if err != nil {
+			log.Fatalf("[auth] setup token: %v", err)
+		}
+	}
+	s := &Server{
+		m: m, engine: NewEngine(m), ctx: ctx, skillDir: skillDir,
+		jwtKey: key, jwtKeyPath: filepath.Join(keyDir, jwtKeyFilename), setupToken: setupToken,
+		chatBusy: map[string]bool{}, chatCancel: map[string]context.CancelCauseFunc{},
+		triggerQ: map[string][]triggeredRun{}, triggerActive: map[string]int{},
+		triggerCfg: map[string]triggerBehavior{}, profChatAgents: map[int64]*agent.ChatAgent{},
+		provByProfile: map[int64]*provEntry{}, llmHealth: newLLMHealthRegistry(m.pg),
+		taskAgents: map[string]*taskAgentBundle{}, archiveWake: make(chan struct{}, 1),
+	}
+	if m.pg != nil {
+		if hash, _, err := m.pg.GetSetting(authPassKey); err == nil && hash == "" {
+			if strings.TrimSpace(os.Getenv("ARTEX_SETUP_TOKEN")) == "" {
+				log.Printf("[auth] 首次初始化令牌：%s（在 /setup 页输入；设置管理员密码后失效）", setupToken)
+			} else {
+				log.Printf("[auth] 首次初始化令牌已由 ARTEX_SETUP_TOKEN 设置")
+			}
+		}
+	}
 	s.initSideQuestions()
 	// 熔断阈值/冷却是失败路径上的热参数，启动时把全局重试策略推给 Registry 一次；
 	// 之后每次保存策略再推一次（saveLLMRetryPolicy）。
@@ -774,6 +796,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/activity/history", s.activityHistory)
 	mux.HandleFunc("GET /api/exploration/main-sessions", s.mainSessions)
 	mux.HandleFunc("POST /api/exploration/main-session/new", s.newMainSession)
+	mux.HandleFunc("POST /api/exploration/main-session/compress", s.compressMainSession)
+	mux.HandleFunc("POST /api/exploration/main-messages/{seq}/edit", s.editMainMessage)
 	mux.HandleFunc("GET /api/exploration/activity/stream", s.streamActivity)
 	mux.HandleFunc("GET /api/exploration/activity/{seq}", s.activityDetail)
 	mux.HandleFunc("GET /api/exploration/tokens", s.tokenStats)
@@ -1333,8 +1357,13 @@ func (s *Server) setLLM(w http.ResponseWriter, r *http.Request) {
 	}
 	if cfg.APIKey == "" {
 		s.cfgMu.Lock()
-		cfg.APIKey = s.llmCfg.APIKey // keep existing key if not re-entered
+		old := s.llmCfg
 		s.cfgMu.Unlock()
+		if !normalizeLLMEndpoint(req.Provider, req.BaseURL, req.Proxy).equal(llmEndpointOfConfig(old)) {
+			writeErr(w, 400, "更改提供方、服务地址或代理时必须重新输入 API Key")
+			return
+		}
+		cfg.APIKey = old.APIKey // keep existing key only for the same endpoint
 	}
 	if cfg.APIKey == "" {
 		writeErr(w, 400, "api_key required")
@@ -1396,21 +1425,33 @@ func (s *Server) testLLM(w http.ResponseWriter, r *http.Request) {
 	cfg.SessionHeaderKey = req.SessionHeaderKey
 	// API Key 解析优先级：表单输入 > 指定 profile 存的 key > 全局配置的 key。
 	// 已存 profile 的 key 不回传浏览器，所以测试已存配置时表单为空，需从 DB 取。
+	// 但只允许把已存 key 用在保存时的同一个 endpoint 上；否则等于让改地址的人拿到 key。
 	// 会话头名同理：表单未带时用已存 profile 的值兜底。
+	requestedEndpoint := normalizeLLMEndpoint(req.Provider, req.BaseURL, req.Proxy)
 	if req.ProfileID != nil && (cfg.APIKey == "" || cfg.SessionHeaderKey == "") {
 		if p, err := s.m.pg.ProfileByID(*req.ProfileID); err == nil && p != nil {
+			profileEndpoint := llmEndpointOfConfig(agent.ConfigFrom(p.Format, p.Model, p.BaseURL, "", p.Proxy))
 			if cfg.APIKey == "" {
+				if !requestedEndpoint.equal(profileEndpoint) {
+					writeJSON(w, 200, map[string]any{"ok": false, "error": "更改提供方、服务地址或代理时必须重新输入 API Key"})
+					return
+				}
 				cfg.APIKey = p.APIKey
 			}
-			if cfg.SessionHeaderKey == "" {
+			if cfg.SessionHeaderKey == "" && requestedEndpoint.equal(profileEndpoint) {
 				cfg.SessionHeaderKey = p.SessionHeaderKey
 			}
 		}
 	}
 	if cfg.APIKey == "" {
 		s.cfgMu.Lock()
-		cfg.APIKey = s.llmCfg.APIKey
+		old := s.llmCfg
 		s.cfgMu.Unlock()
+		if !requestedEndpoint.equal(llmEndpointOfConfig(old)) {
+			writeJSON(w, 200, map[string]any{"ok": false, "error": "更改提供方、服务地址或代理时必须重新输入 API Key"})
+			return
+		}
+		cfg.APIKey = old.APIKey
 	}
 	if cfg.APIKey == "" {
 		writeJSON(w, 200, map[string]any{"ok": false, "error": "未提供 API Key"})
@@ -3673,8 +3714,7 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 		Attachments []chatAttachment `json:"attachments,omitempty"` // 方式1 上传的文件(路径相对任务工作目录)
 		Seg         *int             `json:"seg,omitempty"`         // 目标主会话分段;缺省=最新段
 	}
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		writeErr(w, 400, err.Error())
+	if !decodeConversationRequest(w, r, &req) {
 		return
 	}
 	agentMessage, ok := s.prepareChatMentionMessage(w, req.Message)
@@ -3721,46 +3761,12 @@ func (s *Server) chat(w http.ResponseWriter, r *http.Request) {
 	humanTurn := userActivityWithAttachments("mainagent", req.Message, req.Attachments)
 	humanTurn.MainSeg = segPtr
 	s.engine.emitActivity(t, humanTurn)
-	var ma *agent.MainAgent
-	if s.taskRuntimeAvailable(t, "mainagent") {
-		ma = s.agentsForTask(t).main
-	}
-	if ma != nil {
-		// Run the agent on a per-turn cancellable ctx (NOT r.Context()): the turn can
-		// take minutes (multi-tool loop), and binding it to the request lifecycle meant
-		// a page reload / proxy timeout cancelled it mid-run ("context canceled"). The
-		// steps + final answer stream back live via SSE (worker="mainagent"), so the
-		// handler returns immediately and the browser never needs to hold the request.
-		go func() {
-			defer func() {
-				s.finishTaskChat(t.ID, cancel)
-			}()
-			// emit every step (thinking/tool_use/tool_result/text/result) so the main
-			// agent session shows its work live, like worker/planner. The final answer
-			// is the captured "result" step — no separate reply emit (would duplicate).
-			emit := func(rec db.Activity) {
-				rec.MainSeg = segPtr
-				s.engine.emitActivity(t, rec)
-			}
-			maTaskID, _ := strconv.ParseInt(t.ID, 10, 64)
-			resume := func() { s.reviveTask(t) } // set_goals 新增目标 → 把任务拉回 running
-			// 把上传附件的【绝对路径】清单拼进发给 agent 的消息,它据此用 Read/Bash 打开文件。
-			// taskDir = agent 的工作目录(CWD),与 chatUpload 落盘、ensureRunDir 一致。
-			taskDir := filepath.Join(s.m.dir, "tasks", t.ID)
-			agentMsg := composeAgentMessage(agentMessage, req.Attachments, taskDir)
-			s.engine.BeginLLMCall(t.ID)
-			_, err := ma.Chat(ctx, maTaskID, mainSeg, s.m.Assets(), t.Store, t.Goal, agentMsg, emit, t.Notify, resume, t.NotifyGoal, t.NotifyHint)
-			s.engine.EndLLMCall(t.ID)
-			if err != nil && ctx.Err() == nil {
-				s.engine.emitActivity(t, db.Activity{Worker: "mainagent", Kind: "text", IsError: true, Summary: "（主 Agent 出错：" + err.Error() + "）", MainSeg: segPtr})
-			}
-		}()
+
+	reply, mode := s.startMainAgentTurn(t, ctx, cancel, mainSeg, req.Message, agentMessage, req.Attachments)
+	if mode == "llm" {
 		writeJSON(w, 202, map[string]any{"status": "accepted", "mode": "llm"})
 		return
 	}
-	reply := s.fallbackChat(t, req.Message)
-	s.engine.emitActivity(t, db.Activity{Worker: "mainagent", Kind: "text", Summary: reply, MainSeg: segPtr})
-	s.finishTaskChat(t.ID, cancel)
 	writeJSON(w, 200, map[string]any{"reply": reply, "mode": "rule"})
 }
 
@@ -3879,15 +3885,45 @@ func (s *Server) gc(w http.ResponseWriter, r *http.Request) {
 
 func cors(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Access-Control-Allow-Origin", "*")
-		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		origin := r.Header.Get("Origin")
+		if origin != "" && allowedCORSOrigin(origin, r.Host) {
+			w.Header().Set("Access-Control-Allow-Origin", origin)
+			w.Header().Add("Vary", "Origin")
+			w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS")
+			w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
+			w.Header().Set("Access-Control-Max-Age", "600")
+		}
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(204)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// allowedCORSOrigin allows same-host origins (including a LAN dev frontend on
+// another port), loopback dev origins, and explicit ARTEX_CORS_ORIGINS entries.
+// Never reflect arbitrary third-party origins.
+func allowedCORSOrigin(origin, hostHeader string) bool {
+	u, err := url.Parse(origin)
+	if err != nil || u.Hostname() == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return false
+	}
+	reqHost := hostHeader
+	if h, _, splitErr := net.SplitHostPort(reqHost); splitErr == nil {
+		reqHost = h
+	}
+	originHost := u.Hostname()
+	if strings.EqualFold(originHost, reqHost) ||
+		strings.EqualFold(originHost, "localhost") || originHost == "127.0.0.1" || originHost == "::1" {
+		return true
+	}
+	for _, allowed := range strings.Split(os.Getenv("ARTEX_CORS_ORIGINS"), ",") {
+		if strings.TrimSpace(allowed) == origin {
+			return true
+		}
+	}
+	return false
 }
 
 func writeJSON(w http.ResponseWriter, code int, v any) {

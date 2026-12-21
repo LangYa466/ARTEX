@@ -120,12 +120,12 @@ export function LinkTrafficDialog({
                 <span>
                   #{f.finding_id ?? f.id} · {f.name || f.vulnclass}
                 </span>
-                <span className="line-clamp-2 text-xs text-muted-foreground">{f.summary}</span>
+                <span className="text-muted-foreground line-clamp-2 text-xs">{f.summary}</span>
               </span>
             </Button>
           ))}
           {!data?.items.length ? (
-            <p className="py-6 text-center text-sm text-muted-foreground">
+            <p className="text-muted-foreground py-6 text-center text-sm">
               {loading ? "加载中…" : "没有匹配的漏洞，请先登记漏洞"}
             </p>
           ) : null}

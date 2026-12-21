@@ -145,13 +145,13 @@ export function FindingRetestPanel({
                   )}
                 </div>
                 {item.status === "completed" && item.summary ? (
-                  <p className="whitespace-pre-wrap break-words text-sm">{item.summary}</p>
+                  <p className="text-sm break-words whitespace-pre-wrap">{item.summary}</p>
                 ) : null}
                 {item.error ? (
-                  <p className="whitespace-pre-wrap break-words text-destructive text-sm">{item.error}</p>
+                  <p className="text-destructive text-sm break-words whitespace-pre-wrap">{item.error}</p>
                 ) : null}
                 {item.notes ? (
-                  <p className="whitespace-pre-wrap break-words text-muted-foreground text-xs">
+                  <p className="text-muted-foreground text-xs break-words whitespace-pre-wrap">
                     补充说明：{item.notes}
                   </p>
                 ) : null}

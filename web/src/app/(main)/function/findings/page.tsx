@@ -928,7 +928,7 @@ export default function FindingsPage() {
                       <span className="max-w-[14rem] truncate" title={label}>
                         {label}
                       </span>
-                      <span className="inline-flex items-center gap-1 text-muted-foreground tabular-nums">
+                      <span className="text-muted-foreground inline-flex items-center gap-1 tabular-nums">
                         <BugIcon className="size-3.5" aria-hidden="true" />
                         {t.count}
                       </span>
@@ -951,7 +951,7 @@ export default function FindingsPage() {
 
           <div className="ml-auto flex items-center gap-3">
             {selectedIds.size > 0 && (
-              <span className="text-xs text-muted-foreground tabular-nums">已选 {selectedIds.size} 条</span>
+              <span className="text-muted-foreground text-xs tabular-nums">已选 {selectedIds.size} 条</span>
             )}
             <Button size="sm" variant="outline" onClick={openExport}>
               <DownloadIcon /> 导出
@@ -984,10 +984,10 @@ export default function FindingsPage() {
               </CardContent>
             </Card>
             <div className="flex min-w-0 flex-col gap-2">
-              <div className="flex min-w-0 flex-wrap items-center gap-1 text-sm text-muted-foreground">
+              <div className="text-muted-foreground flex min-w-0 flex-wrap items-center gap-1 text-sm">
                 <button
                   type="button"
-                  className={cn("hover:text-foreground", assetScope === null && "font-medium text-foreground")}
+                  className={cn("hover:text-foreground", assetScope === null && "text-foreground font-medium")}
                   onClick={() => setAssetScope(null)}
                 >
                   全部资产
@@ -998,8 +998,8 @@ export default function FindingsPage() {
                     <button
                       type="button"
                       className={cn(
-                        "max-w-[16rem] truncate hover:text-foreground",
-                        node.key === assetScope && "font-medium text-foreground",
+                        "hover:text-foreground max-w-[16rem] truncate",
+                        node.key === assetScope && "text-foreground font-medium",
                       )}
                       title={node.label}
                       onClick={() => setAssetScope(node.key)}
@@ -1040,7 +1040,7 @@ export default function FindingsPage() {
                       >
                         <ChevronRightIcon
                           className={cn(
-                            "size-4 shrink-0 text-muted-foreground transition-transform",
+                            "text-muted-foreground size-4 shrink-0 transition-transform",
                             groupOpen && "rotate-90",
                           )}
                         />
@@ -1065,11 +1065,11 @@ export default function FindingsPage() {
                           return (
                             <span key={level} className="inline-flex items-center gap-1">
                               <StatusBadge domain="severity" value={level} dot />
-                              <span className="text-xs tabular-nums text-muted-foreground">{count}</span>
+                              <span className="text-muted-foreground text-xs tabular-nums">{count}</span>
                             </span>
                           );
                         })}
-                        <span className="text-xs tabular-nums text-muted-foreground">
+                        <span className="text-muted-foreground text-xs tabular-nums">
                           {fmtTime(group.last_found_at)}
                         </span>
                         {group.task_id !== null && (
@@ -1110,7 +1110,7 @@ export default function FindingsPage() {
             })}
             {groups.length === 0 && (
               <Card>
-                <CardContent className="py-12 text-center text-sm text-muted-foreground">没有匹配的发现。</CardContent>
+                <CardContent className="text-muted-foreground py-12 text-center text-sm">没有匹配的发现。</CardContent>
               </Card>
             )}
             <TablePagination
@@ -1210,7 +1210,7 @@ export default function FindingsPage() {
 
           <div className="flex flex-col gap-5 py-1">
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">导出范围</span>
+              <span className="text-muted-foreground text-xs">导出范围</span>
               <RadioGroup value={exportScope} onValueChange={(v) => setExportScope(v as typeof exportScope)}>
                 <label htmlFor="export-scope-filtered" className="flex items-center gap-2 text-sm">
                   <RadioGroupItem id="export-scope-filtered" value="filtered" /> 导出当前筛选结果（共 {filteredTotal}{" "}
@@ -1230,7 +1230,7 @@ export default function FindingsPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              <span className="text-xs text-muted-foreground">导出格式</span>
+              <span className="text-muted-foreground text-xs">导出格式</span>
               <RadioGroup value={exportFormat} onValueChange={(v) => setExportFormat(v as typeof exportFormat)}>
                 <label htmlFor="export-format-md-single" className="flex items-center gap-2 text-sm">
                   <RadioGroupItem id="export-format-md-single" value="md-single" /> Markdown 汇总报告（单个 .md 文件）
