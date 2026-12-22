@@ -36,11 +36,12 @@
 
 ### 文档
 
-- README 更新为 fork 版本说明，指向本仓库的 clone / Releases 链接与本文件，移除原作者的外部链接与推荐项目。
+- README 更新为 fork 版本说明，指向本仓库的 clone / Releases 链接与本文件，移除原作者的外部链接与推荐项目；安装总览与安装脚本明确提示 Docker 镜像仍来自上游。
 
 ### 更新
 
 - 页面一键更新的 GitHub 发布源改为 `LangYa466/ARTEX`，避免 fork 安装被上游版本覆盖。
+- Release workflow 推送 Docker 镜像时改用 `secrets.DOCKERHUB_USERNAME`，不再硬编码上游镜像名。
 
 ## [0.3.15] - 2026-10-07
 

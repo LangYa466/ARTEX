@@ -4,7 +4,7 @@
 
 AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
-**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md)。
+**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#unreleased)。
 
 </div>
 
@@ -61,6 +61,8 @@ AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 ## 安装
 
 > 依赖数据库 **PostgreSQL**；探索需配置 **LLM**（`ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`，也可在 UI 里配）。
+>
+> ⚠️ **Fork 镜像提示**：本 fork 尚未发布独立 Docker 镜像；「方式一」的「全部 Docker」与「方式二」都会拉取上游 `autumn27/artex` 镜像，不含本 fork 的修改。要运行本 fork 的代码，请选「方式一 → 本地运行」或「方式四：从源码编译单二进制」。
 
 ### 方式一：一键安装脚本（推荐）
 
@@ -72,7 +74,7 @@ cd ARTEX
 
 脚本会：检测 / 自动安装 Docker → 让你选 **① 全部 Docker** 或 **② 本地编译运行**：
 
-- **① 全部 Docker**：填一个 Postgres 密码（可回车随机）→ 自动写 `.env` → `docker compose up -d`。
+- **① 全部 Docker**（会拉取上游镜像，不含本 fork 修改）：填一个 Postgres 密码（可回车随机）→ 自动写 `.env` → `docker compose up -d`。
 - **② 本地运行**：选数据库（连已有 / 用 Docker 起一个）→ 生成 `config.json` → `go` 编译内嵌单二进制 → 启动。
 
 装好后打开 **http://localhost:8787**（首次进入 `/setup`：填写服务器启动日志打印的「首次初始化令牌」，Docker 部署用 `docker compose logs artex` 查看；也可启动前用环境变量 `ARTEX_SETUP_TOKEN` 指定该令牌。再设置管理员密码）。
