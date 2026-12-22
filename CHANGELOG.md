@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-22
+
+### 构建与发布
+
+- Release workflow 的 Docker 镜像改为推送 GHCR（`ghcr.io/langya466/artex`，多架构 `linux/amd64` / `linux/arm64`），不再需要 Docker Hub 凭据。
+- `docker-compose.yml` 与 `install.sh` 拉取本 fork 的 GHCR 镜像。
+
 ## [0.4.0] - 2026-12-22
 
 ### 主 Agent
@@ -930,7 +937,8 @@
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/LangYa466/ARTEX/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/LangYa466/ARTEX/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.1
 [0.4.0]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.0
 [0.3.10]: https://github.com/Autumn-27/ARTEX/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/Autumn-27/ARTEX/compare/v0.3.8...v0.3.9

@@ -4,7 +4,7 @@
 
 AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
-**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#040---2026-12-22)。
+**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#041---2026-12-22)。
 
 </div>
 
@@ -62,7 +62,7 @@ AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
 > 依赖数据库 **PostgreSQL**；探索需配置 **LLM**（`ANTHROPIC_API_KEY` 或 `OPENAI_API_KEY`，也可在 UI 里配）。
 >
-> ⚠️ **Fork 镜像提示**：本 fork 尚未发布独立 Docker 镜像；「方式一」的「全部 Docker」与「方式二」都会拉取上游 `autumn27/artex` 镜像，不含本 fork 的修改。要运行本 fork 的代码，请选「方式一 → 本地运行」或「方式四：从源码编译单二进制」。
+> **Docker 镜像**：本 fork 的镜像发布在 GHCR：`ghcr.io/langya466/artex`（`linux/amd64`、`linux/arm64`，随 `v*` tag 发布）。
 
 ### 方式一：一键安装脚本（推荐）
 
@@ -74,10 +74,10 @@ cd ARTEX
 
 脚本会：检测 / 自动安装 Docker → 让你选 **① 全部 Docker** 或 **② 本地编译运行**：
 
-- **① 全部 Docker**（会拉取上游镜像，不含本 fork 修改）：填一个 Postgres 密码（可回车随机）→ 自动写 `.env` → `docker compose up -d`。
+- **① 全部 Docker**（拉取 `ghcr.io/langya466/artex` 镜像）：填一个 Postgres 密码（可回车随机）→ 自动写 `.env` → `docker compose up -d`。
 - **② 本地运行**：选数据库（连已有 / 用 Docker 起一个）→ 生成 `config.json` → `go` 编译内嵌单二进制 → 启动。
 
-**本 fork 的首次初始化**：在 `/setup` 填写初始化令牌和管理员密码。若已设置 `ARTEX_SETUP_TOKEN`，请使用该值，日志不会显示令牌内容；否则使用最近一次服务器启动日志中的「首次初始化令牌」。密码至少 8 个字符，不超过 72 个 UTF-8 字节。上游镜像的初始化方式可能不同。
+**本 fork 的首次初始化**：在 `/setup` 填写初始化令牌和管理员密码。若已设置 `ARTEX_SETUP_TOKEN`，请使用该值，日志不会显示令牌内容；否则使用最近一次服务器启动日志中的「首次初始化令牌」。密码至少 8 个字符，不超过 72 个 UTF-8 字节。
 
 ### 方式二：Docker Compose（手动）
 
@@ -89,8 +89,7 @@ docker compose up -d          # 启动 artex + postgres 镜像
 # → http://localhost:8787
 ```
 
-> 注意：本 fork 尚未发布独立的 Docker 镜像；`docker compose` 当前仍会拉取上游镜像。
-> 需要运行本 fork 的代码时，请使用「方式四：从源码编译单二进制」。
+> 注意：`docker-compose.yml` 使用 `ghcr.io/langya466/artex:${ARTEX_TAG:-latest}`。若 GHCR package 尚未设为 public，请先在 GitHub package 设置里改为公开，或用 `docker login ghcr.io` 登录后再 pull。
 
 镜像已含常用工具（ripgrep/curl/vim/npm/nmap…）；`./skills` 与 `./data` 以绑定挂载持久化。
 

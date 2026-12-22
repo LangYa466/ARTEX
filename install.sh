@@ -45,8 +45,7 @@ install_docker(){
   else
     info "沿用已存在的 .env"
   fi
-  warn "本 fork 尚未发布独立 Docker 镜像；将拉取上游 autumn27/artex 镜像（不含本 fork 修改）"
-  info "拉取上游镜像并启动…"
+  info "拉取 ghcr.io/langya466/artex 镜像并启动…"
   docker compose pull || true
   docker compose up -d
   ok "启动完成 → http://localhost:8787"
