@@ -1326,7 +1326,11 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const activeItems = activeState?.items ?? [];
   const activeLast = activeItems[activeItems.length - 1];
   const activeSettled =
-    !!activeLast && (activeLast.kind === "result" || (activeLast.kind === "text" && activeLast.is_error));
+    !!activeLast &&
+    (activeLast.kind === "result" ||
+      activeLast.kind === "compacted" ||
+      activeLast.kind === "forked" ||
+      (activeLast.kind === "text" && activeLast.is_error));
   const mainBusy = isMain && (sending || (!activeSettled && (mainChatRunning ?? recentLive(activeKey))));
   // 折叠态（手机端）标题栏要替代整张列表：显示当前会话名 + 其它会话的未读合计，
   // 否则收起后既不知道自己在看哪个会话，也看不到别处有新消息。

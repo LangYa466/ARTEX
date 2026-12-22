@@ -1740,6 +1740,29 @@ RETURNING seq, created_at`, s.expID).Scan(&m.Seq, &m.CreatedAt)
 	return m, err
 }
 
+// CopyMainActivities copies one main-agent segment's activity rows into targetSeg
+// so a forked session shows the inherited conversation. Token columns are zeroed:
+// the fork reuses context but must not double-count model usage.
+func (s *ExplorationStore) CopyMainActivities(seg, targetSeg int) (int64, error) {
+	if targetSeg <= 0 || targetSeg == seg {
+		return 0, fmt.Errorf("invalid fork target segment %d", targetSeg)
+	}
+	res, err := s.db.Exec(`INSERT INTO activity(
+		exploration_id, node_id, worker, kind, tool, tool_use_id, is_error,
+		summary, detail, metadata, input_tokens, output_tokens, cache_read_tokens,
+		cache_write_tokens, main_seg, created_at)
+		SELECT exploration_id, node_id, worker, kind, tool, tool_use_id, is_error,
+		summary, detail, metadata, 0, 0, 0, 0, $3, created_at
+		FROM activity
+		WHERE exploration_id=$1 AND worker='mainagent' AND COALESCE(main_seg,0)=$2
+		ORDER BY id`, s.expID, seg, targetSeg)
+	if err != nil {
+		return 0, err
+	}
+	n, err := res.RowsAffected()
+	return n, err
+}
+
 // ActivityDetail lazily returns the full detail blob for one step.
 func (s *ExplorationStore) ActivityDetail(id int64) (string, error) {
 	var d sql.NullString

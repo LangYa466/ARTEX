@@ -445,7 +445,15 @@ func (s *Server) forkMainSession(w http.ResponseWriter, r *http.Request) {
 	newSessionID := agent.MainTranscriptSessionID(t.Store.ID(), m.Seq)
 	if err := copyMainTranscriptRecords(tx, recs, newSessionID); err != nil {
 		_ = t.Store.DeleteMainSession(m.Seq)
+		_ = os.Remove(tx.MainPath(newSessionID))
 		writeErr(w, http.StatusInternalServerError, "写入分支会话失败："+err.Error())
+		return
+	}
+	if _, err := t.Store.CopyMainActivities(seg, m.Seq); err != nil {
+		_, _ = t.Store.DeleteMainActivitiesFrom(m.Seq, 0)
+		_ = t.Store.DeleteMainSession(m.Seq)
+		_ = os.Remove(tx.MainPath(newSessionID))
+		writeErr(w, http.StatusInternalServerError, "复制会话历史失败："+err.Error())
 		return
 	}
 
