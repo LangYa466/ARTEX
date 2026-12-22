@@ -2,7 +2,45 @@
 
 本项目的重要变更记录在此文件中，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)。
 
+> **Fork 版本说明**：本文件记录 `LangYa466/ARTEX` fork 的变更；`0.3.15` 及更早条目保留上游 ARTEX 的历史记录。
+
 ## [Unreleased]
+
+### 主 Agent
+
+#### 新增的功能
+
+- **支持编辑已发送消息**：可在主 Agent 会话中编辑用户消息并重新发送；编辑点之后的对话记录与工具活动会被截断，附件保留；同步提供后端接口与前端编辑对话框。
+- **支持压缩对话**：可将当前主 Agent 会话总结为摘要并开启新会话，原会话保留可切换查阅；摘要写入新 transcript，活动流显示压缩记录。
+
+### 界面与主题
+
+#### 修复的问题
+
+- **修复主题偏好持久化与跟随系统异常**：`theme` / `font` / `radius` / `contentLayout` 统一由偏好存储管理并同步写入 localStorage 与 cookie（1 年），修复刷新后主题丢失及跟随系统切换不更新的问题。
+
+### 安全
+
+#### 修复的问题
+
+- **首次初始化需要启动令牌**：`/setup` 校验随机生成（或 `ARTEX_SETUP_TOKEN` 指定）的一次性令牌，避免未授权初始化管理员账号。
+- **收紧 JWT 与会话安全**：JWT 校验限制 HS256 与 Subject；修改密码时轮换 `jwt.key` 并返回新 token 使旧 token 失效，轮换失败则回滚密码哈希；`?token=` 仅允许 SSE 流接口，同源 SSE 使用 cookie。
+- **防止已保存凭据被带往新端点**：LLM/API 配置与 ScopeSentry 数据源更换地址时必须重新输入凭据；MCP 环境变量掩码回显并安全合并，禁止跨端点沿用旧密钥。
+- **文件与出站访问保护**：工作区及 Skill 文件访问解析 symlink 并阻止越界（含 dangling symlink）；LLM 出站禁止访问 link-local/metadata 地址；补充登录失败节流、CORS 允许列表、HTTP 超时与请求体大小限制。
+
+### 构建与依赖
+
+- Go 依赖升级到最新：`norma v0.4.4`、`pgx v5.13.0`、`modernc.org/sqlite v1.64.0` 等。
+- 前端依赖升级到最新并重建 lockfile：Next.js 16.5.3、React 19.3.1、TypeScript 7.1.2、Tailwind CSS 4.3.5、Biome 2.6.11 等。
+- 统一 Go `gofmt`、`go vet` 与 Biome 检查，修复 unsafe auto-fix 引入的语义与样式问题；补充对应回归测试。
+
+### 文档
+
+- README 更新为 fork 版本说明，指向本仓库的 clone / Releases 链接与本文件，移除原作者的外部链接与推荐项目。
+
+### 更新
+
+- 页面一键更新的 GitHub 发布源改为 `LangYa466/ARTEX`，避免 fork 安装被上游版本覆盖。
 
 ## [0.3.15] - 2026-10-07
 
@@ -886,7 +924,7 @@
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/Autumn-27/ARTEX/compare/v0.3.10...HEAD
+[Unreleased]: https://github.com/LangYa466/ARTEX/commits/main
 [0.3.10]: https://github.com/Autumn-27/ARTEX/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/Autumn-27/ARTEX/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/Autumn-27/ARTEX/compare/v0.3.7...v0.3.8
