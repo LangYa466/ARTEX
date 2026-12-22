@@ -1,9 +1,8 @@
 /**
  * How each preference should be saved.
  *
- * "client-cookie"  → write cookie on the browser only.
- * "server-cookie"  → write cookie through a Server Action.
- * "localStorage"   → save only on the client (non-layout stuff).
+ * "client-cookie" / "server-cookie" → mirror localStorage to a browser cookie.
+ * "localStorage"   → save only in localStorage.
  * "none"           → no saving, resets on reload.
  *
  * Layout-critical prefs (sidebar_variant / sidebar_collapsible)
@@ -11,10 +10,19 @@
  * Others are flexible and can use any persistence.
  */
 
-import type { FontKey } from "@/lib/fonts/registry";
+import { type FontKey, fontOptions } from "@/lib/fonts/registry";
 
-import type { ContentLayout, NavbarStyle, SidebarCollapsible, SidebarVariant } from "./layout";
-import type { ThemeMode, ThemePreset } from "./theme";
+import {
+  CONTENT_LAYOUT_VALUES,
+  type ContentLayout,
+  NAVBAR_STYLE_VALUES,
+  type NavbarStyle,
+  SIDEBAR_COLLAPSIBLE_VALUES,
+  SIDEBAR_VARIANT_VALUES,
+  type SidebarCollapsible,
+  type SidebarVariant,
+} from "./layout";
+import { THEME_MODE_VALUES, THEME_PRESET_VALUES, type ThemeMode, type ThemePreset } from "./theme";
 
 export type PreferencePersistence = "none" | "client-cookie" | "server-cookie" | "localStorage";
 
@@ -32,6 +40,16 @@ export type PreferenceValueMap = {
 };
 
 export type PreferenceKey = keyof PreferenceValueMap;
+
+export const PREFERENCE_VALUES: { [K in PreferenceKey]: readonly PreferenceValueMap[K][] } = {
+  theme_mode: THEME_MODE_VALUES,
+  theme_preset: THEME_PRESET_VALUES,
+  font: fontOptions.map(({ key }) => key),
+  content_layout: CONTENT_LAYOUT_VALUES,
+  navbar_style: NAVBAR_STYLE_VALUES,
+  sidebar_variant: SIDEBAR_VARIANT_VALUES,
+  sidebar_collapsible: SIDEBAR_COLLAPSIBLE_VALUES,
+};
 
 /**
  * Layout-critical keys → these affect SSR UI (sidebar shape)

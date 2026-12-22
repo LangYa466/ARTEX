@@ -3,8 +3,12 @@
 // Server actions handle cookie updates on the server side.
 
 function writeClientCookie(serializedCookie: string) {
-  // biome-ignore lint/suspicious/noDocumentCookie: This project still uses document.cookie for broad browser support.
-  document.cookie = serializedCookie;
+  try {
+    // biome-ignore lint/suspicious/noDocumentCookie: This project still uses document.cookie for broad browser support.
+    document.cookie = serializedCookie;
+  } catch (error) {
+    if (!(error instanceof DOMException && error.name === "SecurityError")) throw error;
+  }
 }
 
 export function setClientCookie(key: string, value: string, days = 7) {
@@ -14,7 +18,14 @@ export function setClientCookie(key: string, value: string, days = 7) {
 
 export function getClientCookie(key: string) {
   const prefix = `${key}=`;
-  const row = document.cookie.split("; ").find((entry) => entry.startsWith(prefix));
+  let cookies: string;
+  try {
+    cookies = document.cookie;
+  } catch (error) {
+    if (error instanceof DOMException && error.name === "SecurityError") return undefined;
+    throw error;
+  }
+  const row = cookies.split(/;\s*/).find((entry) => entry.startsWith(prefix));
   if (!row) return undefined;
   const raw = row.slice(prefix.length);
   try {

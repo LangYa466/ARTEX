@@ -4,104 +4,46 @@
  * hydration, so the first paint matches persisted preferences without flicker.
  * Runs early in <head>; RootLayout stays static.
  */
-import { PREFERENCE_DEFAULTS, PREFERENCE_PERSISTENCE } from "@/lib/preferences/preferences-config";
+import { PREFERENCE_DEFAULTS, PREFERENCE_PERSISTENCE, PREFERENCE_VALUES } from "@/lib/preferences/preferences-config";
 
 export function ThemeBootScript() {
-  const persistence = JSON.stringify({
-    theme_mode: PREFERENCE_PERSISTENCE.theme_mode,
-    theme_preset: PREFERENCE_PERSISTENCE.theme_preset,
-    font: PREFERENCE_PERSISTENCE.font,
-    content_layout: PREFERENCE_PERSISTENCE.content_layout,
-    navbar_style: PREFERENCE_PERSISTENCE.navbar_style,
-    sidebar_variant: PREFERENCE_PERSISTENCE.sidebar_variant,
-    sidebar_collapsible: PREFERENCE_PERSISTENCE.sidebar_collapsible,
-  });
-
-  const defaults = JSON.stringify({
-    theme_mode: PREFERENCE_DEFAULTS.theme_mode,
-    theme_preset: PREFERENCE_DEFAULTS.theme_preset,
-    font: PREFERENCE_DEFAULTS.font,
-    content_layout: PREFERENCE_DEFAULTS.content_layout,
-    navbar_style: PREFERENCE_DEFAULTS.navbar_style,
-    sidebar_variant: PREFERENCE_DEFAULTS.sidebar_variant,
-    sidebar_collapsible: PREFERENCE_DEFAULTS.sidebar_collapsible,
-  });
-
   const code = `
     (function () {
-      try {
-        var root = document.documentElement;
-        var PERSISTENCE = ${persistence};
-        var DEFAULTS = ${defaults};
+      var root = document.documentElement;
+      var persistence = ${JSON.stringify(PREFERENCE_PERSISTENCE)};
+      var defaults = ${JSON.stringify(PREFERENCE_DEFAULTS)};
+      var allowed = ${JSON.stringify(PREFERENCE_VALUES)};
+      var cookies;
 
-        function readCookie(name) {
-          var prefix = name + "=";
-          var match = document.cookie.split("; ").find(function(c) {
-            return c.startsWith(prefix);
-          });
-          if (!match) return null;
-          var raw = match.slice(prefix.length);
-          try {
-            return decodeURIComponent(raw);
-          } catch (e) {
-            return raw;
+      function readPreference(key) {
+        if (persistence[key] === "none") return defaults[key];
+        try {
+          var local = window.localStorage.getItem(key);
+          if (allowed[key].includes(local)) return local;
+        } catch (e) { /* Storage can be unavailable independently of cookies. */ }
+        if (persistence[key] === "localStorage") return defaults[key];
+        try {
+          if (!cookies) cookies = document.cookie.split(";");
+          var prefix = key + "=";
+          var row = cookies.find(function (c) { return c.trim().startsWith(prefix); });
+          if (row) {
+            var value = decodeURIComponent(row.trim().slice(prefix.length));
+            if (allowed[key].includes(value)) return value;
           }
-        }
-
-        function readLocal(name) {
-          try {
-            return window.localStorage.getItem(name);
-          } catch (e) {
-            return null;
-          }
-        }
-
-        function readPreference(key, fallback) {
-          if (PERSISTENCE[key] === "none") return fallback;
-          // localStorage is the primary durable store; fall back to the SSR cookie
-          // so users upgrading from the cookie-only build keep their settings.
-          var value = readLocal(key);
-          if (!value) value = readCookie(key);
-          if (!value || typeof value !== "string") return fallback;
-          return value;
-        }
-
-        var rawMode = readPreference("theme_mode", DEFAULTS.theme_mode);
-        var rawPreset = readPreference("theme_preset", DEFAULTS.theme_preset);
-        var rawFont = readPreference("font", DEFAULTS.font);
-        var rawContentLayout = readPreference("content_layout", DEFAULTS.content_layout);
-        var rawNavbarStyle = readPreference("navbar_style", DEFAULTS.navbar_style);
-        var rawSidebarVariant = readPreference("sidebar_variant", DEFAULTS.sidebar_variant);
-        var rawSidebarCollapsible = readPreference("sidebar_collapsible", DEFAULTS.sidebar_collapsible);
-
-        var isValidMode = rawMode === "dark" || rawMode === "light" || rawMode === "system";
-        var mode = isValidMode ? rawMode : DEFAULTS.theme_mode;
-        var resolvedMode =
-          mode === "system" && window.matchMedia
-            ? (window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light")
-            : mode;
-        var preset = rawPreset || DEFAULTS.theme_preset;
-        var font = rawFont || DEFAULTS.font;
-        var contentLayout = rawContentLayout || DEFAULTS.content_layout;
-        var navbarStyle = rawNavbarStyle || DEFAULTS.navbar_style;
-        var sidebarVariant = rawSidebarVariant || DEFAULTS.sidebar_variant;
-        var sidebarCollapsible = rawSidebarCollapsible || DEFAULTS.sidebar_collapsible;
-
-        root.classList.toggle("dark", resolvedMode === "dark");
-        root.setAttribute("data-theme-mode", mode);
-        root.setAttribute("data-resolved-theme", resolvedMode);
-        root.setAttribute("data-theme-preset", preset);
-        root.setAttribute("data-font", font);
-        root.setAttribute("data-content-layout", contentLayout);
-        root.setAttribute("data-navbar-style", navbarStyle);
-        root.setAttribute("data-sidebar-variant", sidebarVariant);
-        root.setAttribute("data-sidebar-collapsible", sidebarCollapsible);
-
-        root.style.colorScheme = resolvedMode === "dark" ? "dark" : "light";
-
-      } catch (e) {
-        console.warn("ThemeBootScript error:", e);
+        } catch (e) { /* Ignore inaccessible or malformed cookies. */ }
+        return defaults[key];
       }
+
+      Object.keys(defaults).forEach(function (key) {
+        root.setAttribute("data-" + key.replace(/_/g, "-"), readPreference(key));
+      });
+      var mode = root.getAttribute("data-theme-mode");
+      var dark = mode === "dark" || (mode === "system" && window.matchMedia &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
+      var resolved = dark ? "dark" : "light";
+      root.classList.toggle("dark", !!dark);
+      root.setAttribute("data-resolved-theme", resolved);
+      root.style.colorScheme = resolved;
     })();
   `;
 
