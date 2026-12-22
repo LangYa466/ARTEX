@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
+import { newPasswordError, passwordHint } from "@/lib/password-policy";
 
 export default function SetupPage() {
   const router = useRouter();
@@ -27,12 +28,13 @@ export default function SetupPage() {
       .authStatus()
       .then(({ initialized }) => {
         if (initialized) router.replace("/login");
+        else setChecking(false);
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : "无法连接到后端服务");
         setUnavailable(true);
-      })
-      .finally(() => setChecking(false));
+        setChecking(false);
+      });
   }, [router]);
 
   async function handleSubmit(e: React.FormEvent) {
@@ -41,12 +43,13 @@ export default function SetupPage() {
       setError("两次输入的密码不一致");
       return;
     }
-    if (password.length < 8) {
-      setError("密码长度至少 8 位");
+    const policyError = newPasswordError(password);
+    if (policyError) {
+      setError(policyError);
       return;
     }
     if (!setupToken.trim()) {
-      setError("请填写服务器启动日志中的初始化令牌");
+      setError("请填写初始化令牌");
       return;
     }
     setLoading(true);
@@ -65,7 +68,7 @@ export default function SetupPage() {
   if (checking) return null;
 
   return (
-    <div className="flex h-dvh">
+    <div className="flex min-h-dvh">
       {/* Left panel */}
       <div className="bg-primary hidden flex-col items-center justify-center p-12 text-center lg:flex lg:w-1/3">
         <div className="relative flex items-center justify-center">
@@ -79,13 +82,13 @@ export default function SetupPage() {
 
       {/* Right panel */}
       <div className="bg-background flex w-full items-center justify-center p-8 lg:w-2/3">
-        <div className="w-full max-w-md space-y-10 py-24 lg:py-32">
+        <div className="w-full max-w-md space-y-10">
           <div className="space-y-4 text-center">
             <h2 className="text-2xl font-medium tracking-tight">{unavailable ? "无法确认初始化状态" : "初始化密码"}</h2>
             <p className="text-muted-foreground mx-auto max-w-xl">
               {unavailable
                 ? "后端或数据库暂时不可用。为避免覆盖实例上已有的密码，初始化入口已临时关闭——请恢复服务后重试。"
-                : "首次使用 ARTEX，请为账户设置一个登录密码（至少 8 位）"}
+                : "首次使用 ARTEX，请为账户设置登录密码。"}
             </p>
           </div>
           {unavailable ? (
@@ -101,13 +104,15 @@ export default function SetupPage() {
                 <Label htmlFor="setup-token">初始化令牌</Label>
                 <Input
                   id="setup-token"
+                  type="password"
+                  autoFocus
                   value={setupToken}
                   onChange={(e) => setSetupToken(e.target.value)}
-                  placeholder="查看服务器启动日志（或 ARTEX_SETUP_TOKEN）"
+                  placeholder="请输入初始化令牌"
                   autoComplete="off"
                 />
                 <p className="text-muted-foreground text-xs">
-                  首次启动时后端会打印一次「首次初始化令牌」，用于确认只有服务器管理员能完成初始化。
+                  如已设置 ARTEX_SETUP_TOKEN，请使用该值；否则请查看最近一次启动日志中的「首次初始化令牌」。
                 </p>
               </div>
               <div className="space-y-1.5">
@@ -117,10 +122,12 @@ export default function SetupPage() {
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="至少 8 位"
-                  autoFocus
+                  aria-describedby="password-hint"
                   autoComplete="new-password"
                 />
+                <p id="password-hint" className="text-muted-foreground text-xs">
+                  {passwordHint}
+                </p>
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="confirm">确认密码</Label>
@@ -133,8 +140,16 @@ export default function SetupPage() {
                   autoComplete="new-password"
                 />
               </div>
-              {error && <p className="text-destructive text-sm">{error}</p>}
-              <Button type="submit" className="w-full" disabled={loading || !password || !confirm}>
+              {error && (
+                <p role="alert" className="text-destructive text-sm">
+                  {error}
+                </p>
+              )}
+              <Button
+                type="submit"
+                className="w-full"
+                disabled={loading || !setupToken.trim() || !password || !confirm}
+              >
                 {loading ? "保存中..." : "设置密码并登录"}
               </Button>
             </form>

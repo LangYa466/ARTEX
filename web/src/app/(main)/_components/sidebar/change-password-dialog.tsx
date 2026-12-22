@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { api } from "@/lib/api";
 import { auth } from "@/lib/auth";
+import { newPasswordError, passwordHint } from "@/lib/password-policy";
 
 export function ChangePasswordDialog({
   open,
@@ -47,6 +48,11 @@ export function ChangePasswordDialog({
     }
     if (newPassword !== confirmPassword) {
       toast.error("两次输入的新密码不一致");
+      return;
+    }
+    const policyError = newPasswordError(newPassword);
+    if (policyError) {
+      toast.error(policyError);
       return;
     }
     setSaving(true);
@@ -88,12 +94,16 @@ export function ChangePasswordDialog({
               <Label htmlFor="cp-new">新密码</Label>
               <Input
                 id="cp-new"
+                aria-describedby="cp-new-hint"
                 type="password"
                 autoComplete="new-password"
                 value={newPassword}
                 disabled={saving}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
+              <p id="cp-new-hint" className="text-muted-foreground text-xs">
+                {passwordHint}
+              </p>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="cp-confirm">确认新密码</Label>
