@@ -8,6 +8,7 @@ import {
   ChevronRight,
   CrosshairIcon,
   Flag,
+  GitForkIcon,
   MessageSquare,
   Minimize2Icon,
   PaperclipIcon,
@@ -78,6 +79,7 @@ type Group =
   | { type: "user"; key: number; step: Activity; intent?: boolean }
   | { type: "answer"; key: number; step: Activity }
   | { type: "compaction"; key: number; step: Activity }
+  | { type: "forked"; key: number; step: Activity }
   | { type: "round"; key: number; label: string }
   | { type: "tool"; key: number; worker: string; use?: Activity; result?: Activity }
   | { type: "msg"; key: number; worker: string; steps: Activity[] }
@@ -94,6 +96,10 @@ function groupSteps(steps: Activity[], chat: boolean): Group[] {
     }
     if (s.kind === "compacted") {
       out.push({ type: "compaction", key: s.seq, step: s });
+      continue;
+    }
+    if (s.kind === "forked") {
+      out.push({ type: "forked", key: s.seq, step: s });
       continue;
     }
     if (s.kind === "intercept_request") {
@@ -777,6 +783,13 @@ function ExecView({
       {groupSteps(activity, !!chat).map((g) =>
         g.type === "compaction" ? (
           <CompactionBlock key={`c${g.key}`} step={g.step} getDetail={getDetail} />
+        ) : g.type === "forked" ? (
+          <div key={`f${g.key}`} className="text-muted-foreground my-2 flex items-center gap-2 text-[11px] font-medium">
+            <span className="bg-border h-px flex-1" />
+            <GitForkIcon className="size-3 shrink-0" />
+            <span className="min-w-0 truncate">{g.step.summary || "会话已 fork"}</span>
+            <span className="bg-border h-px flex-1" />
+          </div>
         ) : g.type === "round" ? (
           <div key={`r${g.key}`} className="text-muted-foreground my-2 flex items-center gap-2 text-[10px] font-medium">
             <span className="bg-border h-px flex-1" />

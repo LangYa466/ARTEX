@@ -797,6 +797,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/exploration/main-sessions", s.mainSessions)
 	mux.HandleFunc("POST /api/exploration/main-session/new", s.newMainSession)
 	mux.HandleFunc("POST /api/exploration/main-session/compress", s.compressMainSession)
+	mux.HandleFunc("POST /api/exploration/main-session/fork", s.forkMainSession)
 	mux.HandleFunc("POST /api/exploration/main-messages/{seq}/edit", s.editMainMessage)
 	mux.HandleFunc("GET /api/exploration/activity/stream", s.streamActivity)
 	mux.HandleFunc("GET /api/exploration/activity/{seq}", s.activityDetail)

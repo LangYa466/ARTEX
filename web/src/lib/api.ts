@@ -795,6 +795,11 @@ export const api = {
     post<{ seq: number; created_at: string; current: number }>(`/exploration/main-session/compress${tq(task)}`, {
       seg,
     }),
+  // Copy a main-agent segment's transcript into a new branch segment.
+  forkMainSession: (task?: string, seg?: number) =>
+    post<{ seq: number; created_at: string; current: number }>(`/exploration/main-session/fork${tq(task)}`, {
+      seg,
+    }),
 
   // ---- traffic / audit / report / chat ----
   audit: (task?: string) => get<Audit>(`/audit${tq(task)}`),

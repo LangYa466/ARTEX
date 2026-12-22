@@ -55,6 +55,7 @@ import { api, sseUrl } from "@/lib/api";
 import { shouldSubmitOnKey, useChatSendMode } from "@/lib/chat-send-mode";
 import { MOCK } from "@/lib/mock/enabled";
 import { isBtwCommand } from "@/lib/side-questions";
+import { mainChatSlashCommands, parseSlashCommand } from "@/lib/slash-commands";
 import { taskAssetSourceLabel, taskAssetTypeLabel } from "@/lib/task-assets";
 import type {
   Activity,
@@ -518,6 +519,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
   const [confirmNewMain, setConfirmNewMain] = React.useState(false);
   const [confirmCompress, setConfirmCompress] = React.useState(false);
   const [compressing, setCompressing] = React.useState(false);
+  const [forking, setForking] = React.useState(false);
   const [editTarget, setEditTarget] = React.useState<{ step: Activity; text: string; seg: number } | null>(null);
   const [editText, setEditText] = React.useState("");
   const [editingMessage, setEditingMessage] = React.useState(false);
@@ -1541,6 +1543,22 @@ export function SessionsTab({ taskId }: { taskId: string }) {
     const text = input.trim();
     const atts = attachments;
     if (side.handleCommand(text, () => setInput(""))) return;
+    const command = parseSlashCommand(text);
+    if (command?.name === "compact" || command?.name === "fork") {
+      if (command.args) {
+        toast.error(`/${command.name} 不接受参数`);
+        return;
+      }
+      if (mainBusy) {
+        toast.error("主 Agent 正在运行，请稍候再使用该命令");
+        return;
+      }
+      if (sending || compressing || forking) return;
+      setInput("");
+      if (command.name === "compact") submitCompress(text);
+      else submitFork(text);
+      return;
+    }
     if ((!text && atts.length === 0) || sending || mainBusy) return;
     // No optimistic echo: the backend persists+broadcasts the human turn before it
     // returns, so it streams back over SSE (worker="mainagent") with its real DB
@@ -1602,8 +1620,8 @@ export function SessionsTab({ taskId }: { taskId: string }) {
       });
   }
 
-  function submitCompress() {
-    if (compressing) return;
+  function submitCompress(restoreCommand?: string) {
+    if (compressing || forking) return;
     const seg = active.seg ?? currentSeg;
     setCompressing(true);
     setSending(true);
@@ -1622,10 +1640,39 @@ export function SessionsTab({ taskId }: { taskId: string }) {
         toast.success("对话已压缩，摘要已载入新会话");
       })
       .catch((e) => {
+        if (restoreCommand) setInput(restoreCommand);
         toast.error(`压缩失败：${(e as Error).message || "请稍后重试"}`);
       })
       .finally(() => {
         setCompressing(false);
+        setSending(false);
+      });
+  }
+
+  function submitFork(restoreCommand?: string) {
+    if (forking || compressing) return;
+    const seg = active.seg ?? currentSeg;
+    setForking(true);
+    setSending(true);
+    chatStatusRequestRef.current++;
+    api
+      .forkMainSession(taskId, seg)
+      .then((r) => {
+        chatStatusRequestRef.current++;
+        setMainSegs((prev) => [{ seq: r.seq, created_at: r.created_at }, ...prev.filter((m) => m.seq !== r.seq)]);
+        setCurrentSeg(r.current ?? r.seq);
+        setActiveId(mainSessionId(r.seq));
+        setStore((prev) => ({ ...prev, [mainSessionKey(r.seq)]: { ...emptyState(), loaded: true } }));
+        setMainChatRunning(false);
+        reloadSession(mainSessionKey(r.seq));
+        toast.success("已 fork 到新会话");
+      })
+      .catch((e) => {
+        if (restoreCommand) setInput(restoreCommand);
+        toast.error(`Fork 失败：${(e as Error).message || "请稍后重试"}`);
+      })
+      .finally(() => {
+        setForking(false);
         setSending(false);
       });
   }
@@ -2077,10 +2124,11 @@ export function SessionsTab({ taskId }: { taskId: string }) {
                     rows={1}
                     aria-label="给主 Agent 发消息"
                     placeholder={
-                      mainBusy ? "主 Agent 正在运行，可输入 /btw 提问…" : "给主 Agent 发消息，@ 引用漏洞、资产等…"
+                      mainBusy ? "主 Agent 正在运行，可输入 /btw 提问…" : "给主 Agent 发消息，@ 引用记录，/ 使用命令…"
                     }
                     value={input}
                     disabled={sending}
+                    slashCommands={mainChatSlashCommands}
                     onValueChange={setInput}
                     onKeyDown={(e) => {
                       if (!shouldSubmitOnKey(e, sendMode)) return;
@@ -2363,7 +2411,7 @@ export function SessionsTab({ taskId }: { taskId: string }) {
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel disabled={compressing}>取消</AlertDialogCancel>
-              <Button type="button" disabled={compressing} onClick={submitCompress}>
+              <Button type="button" disabled={compressing} onClick={() => submitCompress()}>
                 {compressing ? <Loader2Icon className="animate-spin" /> : <Minimize2Icon />}
                 压缩并开启新会话
               </Button>

@@ -17,15 +17,26 @@ import {
   mentionToken,
   selectedMentions,
 } from "@/lib/chat-mentions";
+import { activeSlash, type SlashCommand, slashCommandMatches } from "@/lib/slash-commands";
 import { cn } from "@/lib/utils";
 
 type Props = Omit<React.ComponentProps<"textarea">, "value" | "onChange" | "ref"> & {
   value: string;
   onValueChange: (value: string) => void;
   inputGroup?: boolean;
+  slashCommands?: readonly SlashCommand[];
 };
 
-export function MentionTextarea({ value, onValueChange, onKeyDown, className, inputGroup, disabled, ...props }: Props) {
+export function MentionTextarea({
+  value,
+  onValueChange,
+  onKeyDown,
+  className,
+  inputGroup,
+  disabled,
+  slashCommands,
+  ...props
+}: Props) {
   const textarea = React.useRef<HTMLTextAreaElement>(null);
   const composing = React.useRef(false);
   const pendingKeyboardIndex = React.useRef<number | null>(null);
@@ -42,7 +53,11 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
   } | null>(null);
   const request = React.useRef<{ key: string; controller: AbortController; loadingMore: boolean } | null>(null);
   const listId = React.useId();
-  const active = cursor === null ? null : activeMention(value, cursor);
+  const slash = cursor === null ? null : activeSlash(value, cursor);
+  const showSlash = !!slash && (slashCommands?.length ?? 0) > 0;
+  const slashMatches = slash ? slashCommandMatches(slash.query, slashCommands ?? []) : [];
+  const slashOpen = showSlash && !dismissed && !disabled;
+  const active = !showSlash && cursor !== null ? activeMention(value, cursor) : null;
   const search = mentionSearch(active?.query ?? "");
   const open = !!active && !dismissed && !disabled;
   const categories = search.categories;
@@ -54,6 +69,9 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
   const loadingMore = result?.key === requestKey && result.loadingMore;
   const pageError = result?.key === requestKey ? result.pageError : undefined;
   const count = categories.length || items.length;
+  const menuOpen = open || slashOpen;
+  const menuCount = slashOpen ? slashMatches.length : count;
+  const activeMenuIndex = menuCount ? Math.min(activeIndex, menuCount - 1) : -1;
   const selected = selectedMentions(value);
 
   React.useEffect(() => {
@@ -120,8 +138,9 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
   }
 
   React.useEffect(() => {
-    if (open) document.getElementById(`${listId}-${activeIndex}`)?.scrollIntoView({ block: "nearest" });
-  }, [activeIndex, listId, open]);
+    if (menuOpen && activeMenuIndex >= 0)
+      document.getElementById(`${listId}-${activeMenuIndex}`)?.scrollIntoView({ block: "nearest" });
+  }, [activeMenuIndex, listId, menuOpen]);
 
   React.useEffect(() => {
     if (open && pendingKeyboardIndex.current !== null && pendingKeyboardIndex.current < count) {
@@ -130,10 +149,9 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
     }
   }, [count, listId, open]);
 
-  function replaceActive(text: string, close: boolean) {
-    if (!active) return;
-    const next = value.slice(0, active.start) + text + value.slice(active.end);
-    const caret = active.start + text.length;
+  function replaceRange(start: number, end: number, text: string, close: boolean) {
+    const next = value.slice(0, start) + text + value.slice(end);
+    const caret = start + text.length;
     onValueChange(next);
     setCursor(caret);
     setDismissed(close);
@@ -144,13 +162,56 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
     });
   }
 
+  function replaceActive(text: string, close: boolean) {
+    if (!active) return;
+    replaceRange(active.start, active.end, text, close);
+  }
+
   function choose(index: number) {
     if (categories[index]) replaceActive(`@${categories[index].label} `, false);
     else if (items[index]) replaceActive(`${mentionToken(items[index])} `, true);
   }
 
+  function chooseSlash(index: number) {
+    const command = slashMatches[index];
+    if (!command || !slash) return;
+    const suffix = value.slice(slash.end);
+    const trailing = command.takesArgs && !suffix.startsWith(" ") ? " " : "";
+    replaceRange(slash.start, slash.end, `/${command.name}${trailing}`, true);
+  }
+
   function keyDown(event: React.KeyboardEvent<HTMLTextAreaElement>) {
     if (composing.current || event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (slashOpen) {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setDismissed(true);
+        return;
+      }
+      if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        if (slashMatches.length) {
+          setActiveIndex(
+            (index) => (index + (event.key === "ArrowDown" ? 1 : slashMatches.length - 1)) % slashMatches.length,
+          );
+        }
+        return;
+      }
+      if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
+        const exact = slashMatches.length === 1 && slash?.query.toLowerCase() === slashMatches[0].name.toLowerCase();
+        if (event.key === "Enter" && (exact || !slashMatches.length)) {
+          setDismissed(true);
+        } else {
+          event.preventDefault();
+          if (event.key === "Tab" && !slashMatches.length) {
+            setDismissed(true);
+            return;
+          }
+          if (slashMatches.length) chooseSlash(Math.min(activeIndex, slashMatches.length - 1));
+          return;
+        }
+      }
+    }
     if (open) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -185,7 +246,7 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
   return (
     <div className="min-w-0 flex-1 self-stretch">
       <Popover
-        open={open}
+        open={menuOpen}
         onOpenChange={(next) => {
           if (!next) setDismissed(true);
         }}
@@ -198,11 +259,14 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
               value={value}
               disabled={disabled}
               className={className}
-              aria-label={props["aria-label"] ?? "消息，输入 @ 引用记录"}
+              aria-label={
+                props["aria-label"] ??
+                (slashCommands?.length ? "消息，输入 @ 引用记录或 / 使用命令" : "消息，输入 @ 引用记录")
+              }
               aria-autocomplete="list"
-              aria-controls={open ? listId : undefined}
-              aria-expanded={open}
-              aria-activedescendant={open && count ? `${listId}-${Math.min(activeIndex, count - 1)}` : undefined}
+              aria-controls={menuOpen ? listId : undefined}
+              aria-expanded={menuOpen}
+              aria-activedescendant={menuOpen && activeMenuIndex >= 0 ? `${listId}-${activeMenuIndex}` : undefined}
               onChange={(event) => {
                 pendingKeyboardIndex.current = null;
                 onValueChange(event.target.value);
@@ -230,98 +294,145 @@ export function MentionTextarea({ value, onValueChange, onKeyDown, className, in
           onInteractOutside={(event) => {
             if (event.target === textarea.current) event.preventDefault();
           }}
-          aria-label="选择引用记录"
+          aria-label={slashOpen ? "选择斜线命令" : "选择引用记录"}
         >
-          <div className="text-muted-foreground flex items-center justify-between px-2 py-1 text-xs">
-            <span>
-              {categories.length
-                ? "选择引用类型"
-                : `搜索${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "全部记录"}`}
-            </span>
-            <span>↑↓ 选择 · Enter 确认 · Esc 关闭</span>
-          </div>
-          <div
-            id={listId}
-            role="listbox"
-            aria-label="引用候选"
-            className="max-h-60 overflow-y-auto"
-            onScroll={(event) => {
-              const list = event.currentTarget;
-              if (list.scrollHeight - list.scrollTop - list.clientHeight < 64) loadMore();
-            }}
-          >
-            {categories.map((kind, index) => (
-              <button
-                key={kind.kind}
-                id={`${listId}-${index}`}
-                type="button"
-                role="option"
-                aria-selected={activeIndex === index}
-                className={cn(
-                  "hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm",
-                  activeIndex === index && "bg-accent",
+          {slashOpen ? (
+            <>
+              <div className="text-muted-foreground flex items-center justify-between px-2 py-1 text-xs">
+                <span>斜线命令</span>
+                <span>↑↓ 选择 · Enter/Tab 填入 · Esc 关闭</span>
+              </div>
+              <div id={listId} role="listbox" aria-label="命令候选" className="max-h-60 overflow-y-auto">
+                {slashMatches.map((command, index) => (
+                  <button
+                    key={command.name}
+                    id={`${listId}-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={activeMenuIndex === index}
+                    className={cn(
+                      "hover:bg-accent flex w-full items-start gap-2 rounded-md px-2 py-2 text-left",
+                      activeMenuIndex === index && "bg-accent",
+                    )}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => chooseSlash(index)}
+                  >
+                    <span className="bg-muted mt-0.5 shrink-0 rounded px-1.5 py-0.5 font-mono text-xs">
+                      /{command.name}
+                    </span>
+                    <span className="flex min-w-0 flex-col gap-0.5">
+                      <span className="truncate text-sm">{command.description}</span>
+                      {command.hint && <span className="text-muted-foreground truncate text-xs">{command.hint}</span>}
+                    </span>
+                  </button>
+                ))}
+                {!slashMatches.length && (
+                  <div role="status" className="text-muted-foreground p-3 text-sm">
+                    没有匹配的命令
+                  </div>
                 )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(index)}
-              >
-                <AtSignIcon className="text-muted-foreground size-4" />
-                <span>{kind.label}</span>
-                <ChevronRightIcon className="text-muted-foreground ml-auto size-4" />
-              </button>
-            ))}
-            {!categories.length && loading && (
-              <div role="status" className="text-muted-foreground flex items-center gap-2 p-3 text-sm">
-                <Loader2Icon className="size-4 animate-spin" />
-                搜索中…
               </div>
-            )}
-            {!categories.length && !loading && error && (
-              <div role="alert" className="text-destructive p-3 text-sm">
-                搜索失败：{error}。请重新输入重试。
-              </div>
-            )}
-            {!categories.length && !loading && !error && !items.length && (
-              <div role="status" className="text-muted-foreground p-3 text-sm">
-                没有匹配记录，请更换名称、地址或 ID
-              </div>
-            )}
-            {items.map((item, index) => (
-              <button
-                key={`${item.kind}:${item.id}`}
-                id={`${listId}-${index}`}
-                type="button"
-                role="option"
-                aria-selected={activeIndex === index}
-                className={cn(
-                  "hover:bg-accent flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left",
-                  activeIndex === index && "bg-accent",
-                )}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => choose(index)}
-              >
-                <span className="flex w-full items-center gap-2">
-                  <Badge variant="outline">{mentionKinds.find((kind) => kind.kind === item.kind)?.label}</Badge>
-                  <span className="truncate text-sm">{item.label}</span>
-                  <span className="text-muted-foreground ml-auto shrink-0 text-xs">#{item.id}</span>
+              <p className="text-muted-foreground px-2 py-1 text-xs">输入 / 查看命令</p>
+            </>
+          ) : (
+            <>
+              <div className="text-muted-foreground flex items-center justify-between px-2 py-1 text-xs">
+                <span>
+                  {categories.length
+                    ? "选择引用类型"
+                    : `搜索${mentionKinds.find((kind) => kind.kind === search.kind)?.label ?? "全部记录"}`}
                 </span>
-                <span className="text-muted-foreground w-full truncate text-xs">{item.description}</span>
-              </button>
-            ))}
-          </div>
-          {!categories.length && (
-            <p className="text-muted-foreground px-2 py-1 text-xs">
-              {loadingMore && <span role="status">正在加载更多…</span>}
-              {!loadingMore && nextCursor && (
-                <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={loadMore}>
-                  {pageError ? "加载失败，点击重试" : `已显示 ${items.length} 条，向下滚动加载更多`}
-                </button>
+                <span>↑↓ 选择 · Enter 确认 · Esc 关闭</span>
+              </div>
+              <div
+                id={listId}
+                role="listbox"
+                aria-label="引用候选"
+                className="max-h-60 overflow-y-auto"
+                onScroll={(event) => {
+                  const list = event.currentTarget;
+                  if (list.scrollHeight - list.scrollTop - list.clientHeight < 64) loadMore();
+                }}
+              >
+                {categories.map((kind, index) => (
+                  <button
+                    key={kind.kind}
+                    id={`${listId}-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={activeIndex === index}
+                    className={cn(
+                      "hover:bg-accent flex w-full items-center gap-2 rounded-md px-2 py-2 text-left text-sm",
+                      activeIndex === index && "bg-accent",
+                    )}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => choose(index)}
+                  >
+                    <AtSignIcon className="text-muted-foreground size-4" />
+                    <span>{kind.label}</span>
+                    <ChevronRightIcon className="text-muted-foreground ml-auto size-4" />
+                  </button>
+                ))}
+                {!categories.length && loading && (
+                  <div role="status" className="text-muted-foreground flex items-center gap-2 p-3 text-sm">
+                    <Loader2Icon className="size-4 animate-spin" />
+                    搜索中…
+                  </div>
+                )}
+                {!categories.length && !loading && error && (
+                  <div role="alert" className="text-destructive p-3 text-sm">
+                    搜索失败：{error}。请重新输入重试。
+                  </div>
+                )}
+                {!categories.length && !loading && !error && !items.length && (
+                  <div role="status" className="text-muted-foreground p-3 text-sm">
+                    没有匹配记录，请更换名称、地址或 ID
+                  </div>
+                )}
+                {items.map((item, index) => (
+                  <button
+                    key={`${item.kind}:${item.id}`}
+                    id={`${listId}-${index}`}
+                    type="button"
+                    role="option"
+                    aria-selected={activeIndex === index}
+                    className={cn(
+                      "hover:bg-accent flex w-full flex-col gap-0.5 rounded-md px-2 py-2 text-left",
+                      activeIndex === index && "bg-accent",
+                    )}
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => choose(index)}
+                  >
+                    <span className="flex w-full items-center gap-2">
+                      <Badge variant="outline">{mentionKinds.find((kind) => kind.kind === item.kind)?.label}</Badge>
+                      <span className="truncate text-sm">{item.label}</span>
+                      <span className="text-muted-foreground ml-auto shrink-0 text-xs">#{item.id}</span>
+                    </span>
+                    <span className="text-muted-foreground w-full truncate text-xs">{item.description}</span>
+                  </button>
+                ))}
+              </div>
+              {!categories.length && (
+                <p className="text-muted-foreground px-2 py-1 text-xs">
+                  {loadingMore && <span role="status">正在加载更多…</span>}
+                  {!loadingMore && nextCursor && (
+                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={loadMore}>
+                      {pageError ? "加载失败，点击重试" : `已显示 ${items.length} 条，向下滚动加载更多`}
+                    </button>
+                  )}
+                  {!loadingMore &&
+                    !nextCursor &&
+                    !loading &&
+                    !error &&
+                    items.length > 0 &&
+                    `已显示全部 ${items.length} 条`}
+                  {!loadingMore &&
+                    !nextCursor &&
+                    (loading || !!error || items.length === 0) &&
+                    "输入名称、地址或 ID 搜索记录"}
+                </p>
               )}
-              {!loadingMore && !nextCursor && !loading && !error && items.length > 0 && `已显示全部 ${items.length} 条`}
-              {!loadingMore &&
-                !nextCursor &&
-                (loading || !!error || items.length === 0) &&
-                "输入名称、地址或 ID 搜索记录"}
-            </p>
+            </>
           )}
         </PopoverContent>
       </Popover>

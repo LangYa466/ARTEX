@@ -361,6 +361,110 @@ func (s *Server) compressMainSession(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// forkMainSession copies a main-agent segment's transcript into a new segment
+// without summarizing it, so the branch keeps the full context while diverging
+// from the source conversation.
+func (s *Server) forkMainSession(w http.ResponseWriter, r *http.Request) {
+	t := s.m.ResolveTask(r.URL.Query().Get("task"))
+	if t == nil {
+		writeErr(w, http.StatusNotFound, "no active task")
+		return
+	}
+	if s.engine.IsDeleting(t.ID) {
+		writeErr(w, http.StatusConflict, "任务正在删除，无法 fork 对话")
+		return
+	}
+	var req struct {
+		Seg *int `json:"seg,omitempty"`
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxMainMessageRequestBytes)
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		var tooLarge *http.MaxBytesError
+		if errors.As(err, &tooLarge) {
+			writeErr(w, http.StatusRequestEntityTooLarge, "请求正文过大")
+			return
+		}
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+
+	s.chatMu.Lock()
+	if s.engine.IsDeleting(t.ID) {
+		s.chatMu.Unlock()
+		writeErr(w, http.StatusConflict, "任务正在删除，无法 fork 对话")
+		return
+	}
+	if s.chatBusy[t.ID] {
+		s.chatMu.Unlock()
+		writeErr(w, http.StatusConflict, "主 Agent 正在处理上一条消息，请稍候")
+		return
+	}
+	_, cancel := context.WithCancelCause(s.ctx)
+	s.chatBusy[t.ID] = true
+	s.chatCancel[t.ID] = cancel
+	s.chatMu.Unlock()
+
+	release := true
+	defer func() {
+		if release {
+			s.finishTaskChat(t.ID, cancel)
+		}
+	}()
+
+	current, err := t.Store.CurrentMainSeg()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	seg := current
+	if req.Seg != nil {
+		if *req.Seg < 0 || *req.Seg > current {
+			writeErr(w, http.StatusBadRequest, "会话分段不存在")
+			return
+		}
+		seg = *req.Seg
+	}
+
+	tx := transcript.NewStore(filepath.Join(s.m.dir, "transcripts"))
+	sourceSessionID := agent.MainTranscriptSessionID(t.Store.ID(), seg)
+	recs, err := tx.Load(tx.MainPath(sourceSessionID))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, "读取会话记录失败："+err.Error())
+		return
+	}
+	if len(recs) == 0 {
+		writeErr(w, http.StatusConflict, "当前会话还没有可 fork 的对话")
+		return
+	}
+
+	m, err := t.Store.NewMainSession()
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	newSessionID := agent.MainTranscriptSessionID(t.Store.ID(), m.Seq)
+	if err := copyMainTranscriptRecords(tx, recs, newSessionID); err != nil {
+		_ = t.Store.DeleteMainSession(m.Seq)
+		writeErr(w, http.StatusInternalServerError, "写入分支会话失败："+err.Error())
+		return
+	}
+
+	newSeg := m.Seq
+	s.engine.emitActivity(t, db.Activity{
+		Worker:  "mainagent",
+		Kind:    "forked",
+		Summary: fmt.Sprintf("会话 #%d 已 fork 为新会话（已复制上下文，原会话仍可切回）", seg),
+		MainSeg: &newSeg,
+	})
+	release = false
+	s.finishTaskChat(t.ID, cancel)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"seq":        m.Seq,
+		"created_at": rfc3339(m.CreatedAt),
+		"current":    m.Seq,
+	})
+}
+
 // parseMainUserActivity extracts the original text + attachments from a persisted
 // human turn (Detail holds JSON {text, attachments} only when files were attached).
 func parseMainUserActivity(a *db.Activity) (string, []chatAttachment) {
@@ -465,6 +569,17 @@ func trimTranscriptPrefix(recs []transcript.Record) []transcript.Record {
 		break
 	}
 	return recs
+}
+
+// copyMainTranscriptRecords writes a copy of source records under a new session
+// id. The source file is untouched and the copied UUID chain remains valid.
+func copyMainTranscriptRecords(tx *transcript.Store, recs []transcript.Record, newSessionID string) error {
+	out := make([]transcript.Record, len(recs))
+	for i := range recs {
+		out[i] = recs[i]
+		out[i].SessionID = newSessionID
+	}
+	return rewriteTranscriptFile(tx.MainPath(newSessionID), out)
 }
 
 // rewriteTranscriptFile atomically replaces the JSONL transcript with recs.

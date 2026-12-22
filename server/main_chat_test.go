@@ -80,6 +80,34 @@ func TestRewriteTranscriptFileRoundTrip(t *testing.T) {
 	}
 }
 
+func TestCopyMainTranscriptRecords(t *testing.T) {
+	dir := t.TempDir()
+	tx := transcript.NewStore(dir)
+	source := tx.NewWriter("exp1-main", "")
+	source.RecordMessage(llm.UserText("fork me"), llm.Usage{})
+	if err := source.Err(); err != nil {
+		t.Fatalf("write source: %v", err)
+	}
+	srcPath := tx.MainPath("exp1-main")
+	recs, err := tx.Load(srcPath)
+	if err != nil {
+		t.Fatalf("load source: %v", err)
+	}
+	if err := copyMainTranscriptRecords(tx, recs, "exp1-main-s1"); err != nil {
+		t.Fatalf("copy: %v", err)
+	}
+	copied, err := tx.Load(tx.MainPath("exp1-main-s1"))
+	if err != nil {
+		t.Fatalf("load copy: %v", err)
+	}
+	if len(copied) != len(recs) || copied[0].SessionID != "exp1-main-s1" || recs[0].SessionID != "exp1-main" {
+		t.Fatalf("copied records=%+v source=%+v", copied, recs)
+	}
+	if copied[0].Message == nil || copied[0].Message.Text() != "fork me" {
+		t.Fatalf("copied message=%+v", copied[0].Message)
+	}
+}
+
 func TestParseMainUserActivity(t *testing.T) {
 	plain := &db.Activity{Summary: "hello", Detail: "hello"}
 	if text, atts := parseMainUserActivity(plain); text != "hello" || len(atts) != 0 {

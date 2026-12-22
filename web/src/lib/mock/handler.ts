@@ -2225,6 +2225,7 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
   if (/^\/exploration\/main-messages\/\d+\/edit$/.test(path)) return { status: "accepted", mode: "llm", seg: 0 };
   if (path === "/exploration/main-session/compress")
     return { seq: 1, created_at: new Date().toISOString(), current: 1 };
+  if (path === "/exploration/main-session/fork") return { seq: 1, created_at: new Date().toISOString(), current: 1 };
   if (path === "/exploration/main-session/new") return { seq: 1, created_at: new Date().toISOString(), current: 1 };
   if (path === "/chat")
     return { reply: "（demo）我已把该建议注入为一条高优意图，work agent 会尽快执行。", mode: "hint" };
