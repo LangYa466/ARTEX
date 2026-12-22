@@ -54,8 +54,8 @@ export function MentionTextarea({
   const request = React.useRef<{ key: string; controller: AbortController; loadingMore: boolean } | null>(null);
   const listId = React.useId();
   const slash = cursor === null ? null : activeSlash(value, cursor);
-  const showSlash = !!slash && (slashCommands?.length ?? 0) > 0;
-  const slashMatches = slash ? slashCommandMatches(slash.query, slashCommands ?? []) : [];
+  const slashMatches = slash && slashCommands?.length ? slashCommandMatches(slash.query, slashCommands) : [];
+  const showSlash = slashMatches.length > 0;
   const slashOpen = showSlash && !dismissed && !disabled;
   const active = !showSlash && cursor !== null ? activeMention(value, cursor) : null;
   const search = mentionSearch(active?.query ?? "");
@@ -199,15 +199,11 @@ export function MentionTextarea({
       }
       if ((event.key === "Enter" || event.key === "Tab") && !event.shiftKey && !event.ctrlKey && !event.metaKey) {
         const exact = slashMatches.length === 1 && slash?.query.toLowerCase() === slashMatches[0].name.toLowerCase();
-        if (event.key === "Enter" && (exact || !slashMatches.length)) {
+        if (event.key === "Enter" && exact) {
           setDismissed(true);
         } else {
           event.preventDefault();
-          if (event.key === "Tab" && !slashMatches.length) {
-            setDismissed(true);
-            return;
-          }
-          if (slashMatches.length) chooseSlash(Math.min(activeIndex, slashMatches.length - 1));
+          chooseSlash(Math.min(activeIndex, slashMatches.length - 1));
           return;
         }
       }
@@ -326,11 +322,6 @@ export function MentionTextarea({
                     </span>
                   </button>
                 ))}
-                {!slashMatches.length && (
-                  <div role="status" className="text-muted-foreground p-3 text-sm">
-                    没有匹配的命令
-                  </div>
-                )}
               </div>
               <p className="text-muted-foreground px-2 py-1 text-xs">输入 / 查看命令</p>
             </>

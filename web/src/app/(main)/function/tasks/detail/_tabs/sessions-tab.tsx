@@ -1553,6 +1553,10 @@ export function SessionsTab({ taskId }: { taskId: string }) {
         toast.error("主 Agent 正在运行，请稍候再使用该命令");
         return;
       }
+      if (atts.length > 0) {
+        toast.error(`/${command.name} 不接受附件，请先移除附件`);
+        return;
+      }
       if (sending || compressing || forking) return;
       setInput("");
       if (command.name === "compact") submitCompress(text);
