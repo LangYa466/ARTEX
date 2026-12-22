@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### 主 Agent
 
 #### 新增的功能
@@ -928,7 +930,8 @@
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/LangYa466/ARTEX/commits/main
+[Unreleased]: https://github.com/LangYa466/ARTEX/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.0
 [0.3.10]: https://github.com/Autumn-27/ARTEX/compare/v0.3.9...v0.3.10
 [0.3.9]: https://github.com/Autumn-27/ARTEX/compare/v0.3.8...v0.3.9
 [0.3.8]: https://github.com/Autumn-27/ARTEX/compare/v0.3.7...v0.3.8

@@ -4,7 +4,7 @@
 
 AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
-**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#unreleased)。
+**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#040---2026-12-22)。
 
 </div>
 
