@@ -4,7 +4,7 @@
 
 AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
-**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#042---2026-12-26)。
+**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#043---2026-12-26)。
 
 </div>
 
@@ -143,6 +143,8 @@ ARTEX_TARGETS=linux/amd64,windows/amd64 ./build.sh --release
 ## 更新升级
 
 > 升级只换程序、不动数据：Postgres 数据卷 `pgdata`、`./data`（jwt.key / SQLite 等）、`./skills` 都会保留。**数据库迁移无需手动执行**——`artex` 每次启动会幂等重跑 `schema.sql`（含 `ADD COLUMN` / `CREATE INDEX IF NOT EXISTS`），即“重启即迁移”。升级前仍建议先备份 `./data` 与数据库。
+>
+> 升级后已打开的页面会自动重新验证脚本；若页面提示脚本加载失败，会自动刷新一次。仍然看到旧界面时，强制刷新（Ctrl/Cmd + Shift + R）即可。
 
 ### 方式一：页面一键更新（推荐）
 

@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+## [0.4.3] - 2026-12-26
+
+### 修复的问题
+
+- **升级后页面报 `Unexpected token '<'`**：后端此前对不存在的静态文件（例如旧页面引用的 JS / CSS）回传首页 HTML 且状态码为 200，Cloudflare 与浏览器会把这份 HTML 当作脚本缓存；现在改为返回 404 且不缓存。
+- **升级后浏览器仍在运行旧版脚本**：前端构建产物的文件名在不同版本间保持不变，而后端此前没有发送任何缓存头，Cloudflare 会补上 4 小时缓存，导致新页面与旧脚本混用。现在所有页面与静态资源都带有按构建内容计算的 `ETag`，并要求每次重新验证（`Cache-Control: no-cache`）；内容未变时返回 304，不重复下载。
+- 页面因加载到旧版脚本而出错时，会自动刷新一次（30 秒内最多一次），改为加载与当前页面配套的脚本。
+
 ## [0.4.2] - 2026-12-26
 
 ### 界面与主题
@@ -969,7 +977,8 @@
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/LangYa466/ARTEX/compare/v0.4.2...HEAD
+[Unreleased]: https://github.com/LangYa466/ARTEX/compare/v0.4.3...HEAD
+[0.4.3]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.3
 [0.4.2]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.2
 [0.4.1]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.1
 [0.4.0]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.0
