@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useLayoutEffect, useState } from "react";
 
 import { type StoreApi, useStore } from "zustand";
 
@@ -64,24 +64,19 @@ export const PreferencesStoreProvider = ({
   );
 
   // Hydrate the store from the boot script's DOM decision before wiring effects.
-  useEffect(() => {
+  useLayoutEffect(() => {
     store.setState(readDomState());
-  }, [store]);
 
-  useEffect(() => {
+    let prefersDark = false;
     const applyFromMode = (mode: PreferencesState["themeMode"]) => {
-      const resolved = applyThemeMode(mode);
-      store.setState((prev) => (prev.resolvedThemeMode === resolved ? prev : { ...prev, resolvedThemeMode: resolved }));
-      return resolved;
+      const resolved = applyThemeMode(mode, prefersDark);
+      if (store.getState().resolvedThemeMode !== resolved) store.setState({ resolvedThemeMode: resolved });
     };
 
-    applyFromMode(store.getState().themeMode);
-
-    // Keep one media listener armed for the whole provider lifetime: when the OS
-    // flips dark/light while mode == "system", the DOM and store follow immediately.
-    const unsubscribeMedia = subscribeToSystemTheme(() => {
-      if (store.getState().themeMode !== "system") return;
-      applyFromMode("system");
+    // Keep the latest OS preference even while an explicit mode is active.
+    const unsubscribeMedia = subscribeToSystemTheme((dark) => {
+      prefersDark = dark;
+      if (store.getState().themeMode === "system") applyFromMode("system");
     });
 
     const unsubscribeStore = store.subscribe((state, prev) => {

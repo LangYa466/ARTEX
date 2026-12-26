@@ -7,6 +7,7 @@ export const THEME_MODE_OPTIONS = [
 export const THEME_MODE_VALUES = THEME_MODE_OPTIONS.map((o) => o.value);
 export type ThemeMode = (typeof THEME_MODE_VALUES)[number];
 export type ResolvedThemeMode = "light" | "dark";
+export const DEFAULT_THEME_MODE: ThemeMode = "system";
 
 // --- generated:themePresets:start ---
 

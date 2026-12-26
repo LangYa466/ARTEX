@@ -22,7 +22,7 @@ import {
   type SidebarCollapsible,
   type SidebarVariant,
 } from "./layout";
-import { THEME_MODE_VALUES, THEME_PRESET_VALUES, type ThemeMode, type ThemePreset } from "./theme";
+import { DEFAULT_THEME_MODE, THEME_MODE_VALUES, THEME_PRESET_VALUES, type ThemeMode, type ThemePreset } from "./theme";
 
 export type PreferencePersistence = "none" | "client-cookie" | "server-cookie" | "localStorage";
 
@@ -84,7 +84,7 @@ type PreferencePersistenceConfig = {
  * Default preference values on first load.
  */
 export const PREFERENCE_DEFAULTS: PreferenceValueMap = {
-  theme_mode: "light",
+  theme_mode: DEFAULT_THEME_MODE,
   theme_preset: "default",
   font: "geist",
   content_layout: "full-width",

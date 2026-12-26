@@ -8,6 +8,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { ArchiveIcon, ArrowLeftIcon, BrainIcon, CheckIcon, CircleAlertIcon, PauseIcon, PlayIcon } from "lucide-react";
 import { toast } from "sonner";
 
+import { ThemeSwitcher } from "@/app/(main)/_components/sidebar/theme-switcher";
 import { StatusBadge } from "@/components/status-badge";
 import { TaskLLMProfileChain } from "@/components/task-llm-profile-chain";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -396,6 +397,9 @@ function TaskDetailInner() {
             {controlIcon}
             {controlLabel}
           </Button>
+          <span className="hidden sm:inline-flex">
+            <ThemeSwitcher />
+          </span>
         </div>
         <p className="text-muted-foreground truncate text-xs">{task.goal}</p>
         {/* Tabs */}

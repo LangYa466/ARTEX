@@ -1,15 +1,14 @@
 import type { ResolvedThemeMode, ThemeMode } from "./theme";
 
-export function resolveThemeMode(mode: ThemeMode): ResolvedThemeMode {
-  if (mode === "system") {
-    if (typeof window === "undefined") return "light";
-    return window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ? "dark" : "light";
-  }
-  return mode === "dark" ? "dark" : "light";
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+export function resolveThemeMode(mode: ThemeMode, prefersDark: boolean): ResolvedThemeMode {
+  if (mode !== "system") return mode;
+  return prefersDark ? "dark" : "light";
 }
 
-export function applyThemeMode(mode: ThemeMode): ResolvedThemeMode {
-  const resolved = resolveThemeMode(mode);
+export function applyThemeMode(mode: ThemeMode, prefersDark: boolean): ResolvedThemeMode {
+  const resolved = resolveThemeMode(mode, prefersDark);
   if (typeof document === "undefined") return resolved;
   const doc = document.documentElement;
   doc.setAttribute("data-theme-mode", mode);
@@ -27,13 +26,13 @@ export function applyThemePreset(value: string) {
   document.documentElement.setAttribute("data-theme-preset", value);
 }
 
-export function subscribeToSystemTheme(onChange: (mode: ResolvedThemeMode) => void): () => void {
-  if (typeof window === "undefined") return () => undefined;
-  const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+export function subscribeToSystemTheme(onChange: (prefersDark: boolean) => void): () => void {
+  const media = typeof window === "undefined" ? undefined : window.matchMedia?.(DARK_QUERY);
+  onChange(media?.matches ?? false);
   if (!media) return () => undefined;
 
   const listener = (event: MediaQueryListEvent) => {
-    onChange(event.matches ? "dark" : "light");
+    onChange(event.matches);
   };
 
   // addEventListener is missing on older Safari; keep both paths working.

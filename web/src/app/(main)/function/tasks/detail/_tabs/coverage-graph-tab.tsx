@@ -11,8 +11,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { api } from "@/lib/api";
+import type { ResolvedThemeMode } from "@/lib/preferences/theme";
 import type { CoverageAssetRef, CoverageAssetRefs, CoverageGraphEdge, CoverageGraphNode } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { usePreferencesStore } from "@/stores/preferences/preferences-provider";
 
 // 每个父节点下、同一类型的子节点默认展示的数量；超出折叠，"展示更多"每次再拉这么多。
 const FOLD_LIMIT = 20;
@@ -225,6 +227,10 @@ function toG6Nodes(renderNodes: RenderNode[]): G6NodeDatum[] {
 // G6 的类型把自定义字段归在 data 下，但官方 force 示例（及运行时）按顶层读 d.<field>。
 // 回调形参用 unknown 满足 G6 签名，内部用 nd() 强转回我们的顶层结构。
 const nd = (d: unknown) => d as G6NodeDatum;
+
+function graphEdge(theme: ResolvedThemeMode) {
+  return { style: { stroke: theme === "dark" ? "#475569" : "#cbd5e1", lineWidth: 1, endArrow: false } };
+}
 
 // 已测=实色高亮；范围内未测=灰；范围外/折叠=更淡的灰 + 虚线描边。
 function nodeFill(d: G6NodeDatum): string {
@@ -456,6 +462,19 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
 
   const containerRef = React.useRef<HTMLDivElement>(null);
   const graphRef = React.useRef<G6Graph | null>(null);
+  const theme = usePreferencesStore((state) => state.resolvedThemeMode);
+  const themeRef = React.useRef(theme);
+  React.useEffect(() => {
+    themeRef.current = theme;
+    const graph = graphRef.current;
+    if (!graph || graph.destroyed || graph.getTheme() === theme) return;
+    graph.setTheme(theme);
+    // Refresh styles without rerunning the force layout or resetting zoom.
+    graph.setEdge(graphEdge(theme));
+    void graph.draw().catch((err) => {
+      if (!graph.destroyed) console.error("[coverage-graph] draw:", err);
+    });
+  }, [theme]);
   // click 处理需要最新的 key→RenderNode 映射（G6 事件回调闭包外读 ref）。
   const renderMapRef = React.useRef<Map<string, RenderNode>>(new Map());
   const gDataRef = React.useRef<{ nodes: G6NodeDatum[]; edges: { source: string; target: string }[] }>({
@@ -533,7 +552,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
         container: containerRef.current,
         autoResize: true,
         autoFit: "view",
-        background: "#f0f2f7",
+        theme: themeRef.current,
         node: {
           style: {
             size: (d: unknown) => nd(d).size,
@@ -547,16 +566,12 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
             labelText: (d: unknown) => nd(d).lbl,
             labelFontSize: 10,
             labelPlacement: "bottom",
-            labelFill: "#475569",
             labelBackground: true,
-            labelBackgroundFill: "rgba(255,255,255,0.75)",
             labelBackgroundRadius: 3,
             labelPadding: [1, 3],
           },
         },
-        edge: {
-          style: { stroke: "#cbd5e1", lineWidth: 1, endArrow: false },
-        },
+        edge: graphEdge(themeRef.current),
         layout: {
           type: "d3-force",
           collide: { radius: (d: unknown) => (nd(d).size ? nd(d).size : 20) + 8 },
@@ -628,7 +643,7 @@ function GraphInner({ taskId, coverageEnabled = true }: { taskId: string; covera
 
   return (
     <div className="relative h-full w-full">
-      <div ref={containerRef} className="h-full w-full" />
+      <div ref={containerRef} className="bg-muted h-full w-full" />
 
       {/* 图例 + 统计 + 刷新（叠加层） */}
       <div className="bg-card/95 pointer-events-auto absolute top-3 left-3 flex max-w-[340px] flex-col gap-2.5 rounded-lg border p-3 text-xs shadow-sm backdrop-blur">

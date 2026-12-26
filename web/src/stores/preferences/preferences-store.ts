@@ -4,6 +4,7 @@ import type { FontKey } from "@/lib/fonts/registry";
 import type { ContentLayout, NavbarStyle, SidebarCollapsible, SidebarVariant } from "@/lib/preferences/layout";
 import { PREFERENCE_DEFAULTS } from "@/lib/preferences/preferences-config";
 import type { ResolvedThemeMode, ThemeMode, ThemePreset } from "@/lib/preferences/theme";
+import { resolveThemeMode } from "@/lib/preferences/theme-utils";
 
 export type PreferencesState = {
   themeMode: ThemeMode;
@@ -27,7 +28,8 @@ export type PreferencesState = {
 export const createPreferencesStore = (init?: Partial<PreferencesState>) =>
   createStore<PreferencesState>()((set) => ({
     themeMode: init?.themeMode ?? PREFERENCE_DEFAULTS.theme_mode,
-    resolvedThemeMode: init?.resolvedThemeMode ?? "light",
+    resolvedThemeMode:
+      init?.resolvedThemeMode ?? resolveThemeMode(init?.themeMode ?? PREFERENCE_DEFAULTS.theme_mode, false),
     themePreset: init?.themePreset ?? PREFERENCE_DEFAULTS.theme_preset,
     font: init?.font ?? PREFERENCE_DEFAULTS.font,
     contentLayout: init?.contentLayout ?? PREFERENCE_DEFAULTS.content_layout,
