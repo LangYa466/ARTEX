@@ -22,6 +22,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/Autumn-27/artex/db"
 	"github.com/Autumn-27/artex/llmrec"
 	"github.com/Autumn-27/norma/agentcore"
 	"github.com/Autumn-27/norma/compaction"
@@ -52,9 +53,7 @@ type Config struct {
 	//   "enabled" = 开启. 与 ReasoningEffort 完全解耦——有些接口没有 thinking 字段、
 	//   只靠强度参数就能激活思考,故两者可各自单独设置.
 	ThinkingType string
-	// ReasoningEffort 独立控制思考「强度」字段:
-	//   "" = 不发送(默认); "low"/"medium"/"high"/"xhigh"/"max" = 对应强度.
-	//   OpenAI 映射为顶层 reasoning_effort;Anthropic 映射为 output_config.effort.
+	// ReasoningEffort defaults to low even when ThinkingType is omitted.
 	ReasoningEffort string
 	// Stream 控制该 profile 是否使用流式(SSE)接口。true(默认)= 流式;false = 真·
 	// 非流式(发 stream:false,一次性拿完整 JSON,走 Provider.Complete)。非流式可绕开
@@ -165,7 +164,8 @@ func FromEnv() (Config, bool) {
 		Model:   os.Getenv("ARTEX_LLM_MODEL"),
 		Proxy:   strings.TrimSpace(os.Getenv("ARTEX_LLM_PROXY")),
 		// 默认流式;ARTEX_LLM_STREAM=false/0/off 显式关闭走非流式。
-		Stream: !isFalsy(os.Getenv("ARTEX_LLM_STREAM")),
+		Stream:          !isFalsy(os.Getenv("ARTEX_LLM_STREAM")),
+		ReasoningEffort: db.DefaultReasoningEffort,
 	}
 	switch prov {
 	case "openai":
@@ -199,11 +199,12 @@ func FromEnv() (Config, bool) {
 // endpoint path itself), so a full endpoint URL is tolerated.
 func ConfigFrom(provider, model, baseURL, apiKey, proxy string) Config {
 	c := Config{
-		Model:   strings.TrimSpace(model),
-		BaseURL: strings.TrimRight(strings.TrimSpace(baseURL), "/"),
-		APIKey:  strings.TrimSpace(apiKey),
-		Proxy:   strings.TrimSpace(proxy),
-		Stream:  true, // 默认流式;调用方按 profile 覆盖
+		Model:           strings.TrimSpace(model),
+		BaseURL:         strings.TrimRight(strings.TrimSpace(baseURL), "/"),
+		APIKey:          strings.TrimSpace(apiKey),
+		Proxy:           strings.TrimSpace(proxy),
+		Stream:          true, // 默认流式;调用方按 profile 覆盖
+		ReasoningEffort: db.DefaultReasoningEffort,
 	}
 	switch strings.TrimSpace(provider) {
 	case "openai":
@@ -267,10 +268,8 @@ func (c Config) NewProvider() (llm.Provider, error) {
 		Model:      c.Model,
 		HTTPClient: client,
 	}
-	// 思考开关与强度两个字段各自透传(空 = 该字段不发送)。二者解耦:
-	// 可只发 thinking.type、只发 effort、都发、或都不发。
 	lc.ThinkingType = c.ThinkingType
-	lc.ReasoningEffort = c.ReasoningEffort
+	lc.ReasoningEffort = db.NormalizeReasoningEffort(c.ReasoningEffort)
 	// 输出上限的字段名选择(空 = 用 max_tokens)。上限的「值」不在这里:它每轮随
 	// agentcore.Options.MaxTokens 走,provider 只决定把它塞进哪个键。
 	lc.MaxTokensField = c.MaxTokensField

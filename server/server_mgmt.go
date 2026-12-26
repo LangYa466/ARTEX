@@ -1971,6 +1971,7 @@ func (s *Server) pgSaveProfile(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	p := body.LLMProfile
+	p.ReasoningEffort = db.NormalizeReasoningEffort(p.ReasoningEffort)
 	p.APIKey = body.APIKey
 	p.Streaming = body.Streaming == nil || *body.Streaming
 	if p.ID != 0 && strings.TrimSpace(p.APIKey) == "" {

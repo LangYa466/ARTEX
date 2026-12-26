@@ -26,16 +26,13 @@ import { Separator } from "@/components/ui/separator";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { api } from "@/lib/api";
+import { api, EFFORT_LEVELS, normalizeReasoningEffort } from "@/lib/api";
 import type { LLMPoolMember, LLMPoolStatus, LLMProfile, LLMRetryOverride } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 import { ProfileRetryFields, RetryPolicyPanel, ZERO_OVERRIDE } from "./_components/retry";
 
-// 思考开关(thinking.type)与思考强度(reasoning_effort)是两个【互相独立】的字段，
-// 各自单独设置——有些接口没有 thinking 字段、只靠强度参数就能激活思考，故需解耦。
-// 存库空字符串 = 该字段【不发送】；Radix Select 不接受空 value，故 UI 用 "none"
-// 哨兵表示不发送，存取时与 "" 互转（NONE / fromStore / toStore）。
+// Only optional selects need a sentinel for Radix's reserved empty value.
 const NONE = "none";
 const fromStore = (v?: string) => (v ? v : NONE);
 const toStore = (v: string) => (v === NONE ? "" : v);
@@ -56,14 +53,6 @@ const MAX_TOKENS_FIELD_HINTS: Record<string, string> = {
   anthropic: "仅 openai 格式可选。Anthropic 的字段名固定为 max_tokens。",
   "openai-responses": "仅 openai 格式可选。Responses API 的字段名固定为 max_output_tokens。",
 };
-const EFFORT_LEVELS: { value: string; label: string }[] = [
-  { value: NONE, label: "不发送（默认）" },
-  { value: "low", label: "low" },
-  { value: "medium", label: "medium" },
-  { value: "high", label: "high" },
-  { value: "xhigh", label: "xhigh" },
-  { value: "max", label: "max" },
-];
 
 function cooldownText(secs: number) {
   if (secs <= 0) return "";
@@ -321,7 +310,7 @@ function ProfileSheet({
   const [rpm, setRpm] = React.useState("0");
   const [cw, setCw] = React.useState("0"); // 上下文窗口(K tokens);0=默认200K
   const [thinkingType, setThinkingType] = React.useState(NONE);
-  const [effort, setEffort] = React.useState(NONE);
+  const [effort, setEffort] = React.useState(normalizeReasoningEffort);
   const [priority, setPriority] = React.useState("0"); // 轮询顺位;越大越先
   const [poolExclude, setPoolExclude] = React.useState(false);
   const [streaming, setStreaming] = React.useState(true); // true=流式(默认);false=非流式
@@ -348,7 +337,7 @@ function ProfileSheet({
     setRpm(String(profile?.rate_per_minute ?? 0));
     setCw(String(profile?.context_window_k ?? 0));
     setThinkingType(fromStore(profile?.thinking_type));
-    setEffort(fromStore(profile?.reasoning_effort));
+    setEffort(normalizeReasoningEffort(profile?.reasoning_effort));
     setPriority(String(profile?.priority ?? 0));
     setPoolExclude(profile?.pool_exclude ?? false);
     setStreaming(profile?.streaming ?? true);
@@ -397,7 +386,7 @@ function ProfileSheet({
         apiKey,
         proxy,
         toStore(thinkingType),
-        toStore(effort),
+        effort,
         profileId,
         streaming,
         sessionHeaderKey.trim(),
@@ -435,7 +424,7 @@ function ProfileSheet({
         rate_per_minute: Number(rpm) || 0,
         context_window_k: Number(cw) || 0,
         thinking_type: toStore(thinkingType),
-        reasoning_effort: toStore(effort),
+        reasoning_effort: effort,
         priority: Number(priority) || 0,
         pool_exclude: poolExclude,
         streaming,
@@ -745,18 +734,18 @@ function ProfileSheet({
               <div className="grid gap-0.5">
                 <Label className="text-sm">思考强度 · reasoning_effort</Label>
                 <p className="text-muted-foreground text-xs">
-                  独立的强度档位（OpenAI reasoning_effort / Anthropic output_config.effort）。 有些接口没有 thinking
-                  字段、只靠强度即可激活思考，故可单独设置、不发送思考开关。
+                  独立的强度档位（OpenAI reasoning_effort / Anthropic output_config.effort），最低为 low 且默认
+                  low，不能设为不发送。 有些接口没有 thinking 字段，只靠强度即可激活思考，故可与思考开关分别设置。
                 </p>
               </div>
-              <Select value={effort} onValueChange={setEffort}>
+              <Select value={effort} onValueChange={(value) => setEffort(normalizeReasoningEffort(value))}>
                 <SelectTrigger className="w-32 shrink-0">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {EFFORT_LEVELS.map((o) => (
-                    <SelectItem key={o.value} value={o.value}>
-                      {o.label}
+                  {EFFORT_LEVELS.map((level) => (
+                    <SelectItem key={level} value={level}>
+                      {level === "low" ? "low（默认）" : level}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -932,9 +921,7 @@ export default function LLMPage() {
                         {p.rate_per_second}/s · {p.rate_per_minute}/min
                       </span>
                       {p.proxy && <span className="truncate">代理 {p.proxy}</span>}
-                      {p.reasoning_effort && (
-                        <span>思考 {p.reasoning_effort === "off" ? "关" : p.reasoning_effort}</span>
-                      )}
+                      <span>思考 {normalizeReasoningEffort(p.reasoning_effort)}</span>
                       {/* 轮询相关的两个字段只在轮询开着时才有意义，关着时不占版面 */}
                       {poolOn &&
                         !p.is_default &&

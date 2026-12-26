@@ -6,6 +6,38 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-12-26
+
+### 界面与主题
+
+#### 变更
+
+- **主题默认跟随系统**：首次使用时按系统的深浅色显示；系统切换深浅色时页面即时更新。仍可在顶栏主题按钮（浅色 → 深色 → 跟随系统）或「偏好设置」中固定为浅色或深色。
+- 任务详情页顶部新增主题切换按钮，此前该页面没有切换入口。
+
+#### 修复的问题
+
+- **修复通知提示不跟随所选主题**：提示框原先读取未挂载的 `next-themes`，会跟随系统深浅色而不是用户选择的主题；现改用应用自身的主题状态，并移除 `next-themes` 依赖。
+- **修复资产覆盖图在深色模式下仍显示浅色画布**：背景、连线与标签随主题切换，切换时不重置布局与缩放。
+- 偏好状态改为在首次绘制前完成同步，避免刷新时控件短暂显示默认主题的状态。
+
+### LLM 配置
+
+#### 变更
+
+- **思考强度（reasoning_effort）最低为 `low`**：不再提供「不发送」选项，默认 `low`，可选 `low` / `medium` / `high` / `xhigh` / `max`。配置保存、读取、旧版 `/llm` 接口、连接测试与实际请求都会把空值或无效值按 `low` 处理；「思考开关」与「输出上限字段名」的「不发送」语义不变。
+- **数据迁移**：启动时把 `llm_profiles.reasoning_effort` 为空的行更新为 `low`，并将该列默认值改为 `low`。此语句每次启动都会执行，但只影响空值行；升级前请照常备份 `./data` 与数据库。
+
+#### 修复的问题
+
+- LLM 记录里的思考强度改为反映实际发送的值：Responses API 在单次请求关闭思考时不会发送 effort，记录同步留空。
+
+#### 注意
+
+- 会拒绝 `reasoning_effort` 或 `output_config.effort` 参数的模型，升级后默认会收到 `low`，请求可能报错；请改用支持该参数的模型。
+- 只设置 `OPENAI_API_KEY` 时默认使用 `openai` 格式和 `gpt-4o`，该模型不支持 `reasoning_effort`；请改设 `ARTEX_LLM_PROVIDER=openai-responses`（默认模型 `gpt-5`），或用 `ARTEX_LLM_MODEL` 指定支持该参数的模型。
+- OpenAI Chat Completions 格式下，只要配置了思考强度，历史中的工具调用轮次会带 `reasoning_content` 占位字段；严格校验字段的网关可能因此拒绝请求。
+
 ## [0.4.1] - 2026-12-22
 
 ### 构建与发布
@@ -937,7 +969,8 @@
 - [@Autumn-27](https://github.com/Autumn-27)
 - [@neouks](https://github.com/neouks)
 
-[Unreleased]: https://github.com/LangYa466/ARTEX/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/LangYa466/ARTEX/compare/v0.4.2...HEAD
+[0.4.2]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.2
 [0.4.1]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.1
 [0.4.0]: https://github.com/LangYa466/ARTEX/releases/tag/v0.4.0
 [0.3.10]: https://github.com/Autumn-27/ARTEX/compare/v0.3.9...v0.3.10

@@ -11,6 +11,18 @@ import (
 
 // ---------- LLM profiles ----------
 
+const DefaultReasoningEffort = "low"
+
+// NormalizeReasoningEffort maps missing and unsupported levels to the minimum.
+func NormalizeReasoningEffort(v string) string {
+	switch v {
+	case DefaultReasoningEffort, "medium", "high", "xhigh", "max":
+		return v
+	default:
+		return DefaultReasoningEffort
+	}
+}
+
 type LLMProfile struct {
 	ID            int64   `json:"id"`
 	Name          string  `json:"name"`
@@ -28,8 +40,7 @@ type LLMProfile struct {
 	// ThinkingType 独立控制思考「开关」(thinking.type):"" = 不发送(默认);
 	// "disabled" = 显式关闭; "enabled" = 开启. 与 ReasoningEffort 解耦.
 	ThinkingType string `json:"thinking_type"`
-	// ReasoningEffort 独立控制思考「强度」:"" = 不发送(默认);
-	// "low"/"medium"/"high"/"xhigh"/"max" = 对应强度. 见 agent.Config.NewProvider.
+	// ReasoningEffort defaults to low independently of ThinkingType.
 	ReasoningEffort string `json:"reasoning_effort"`
 	IsDefault       bool   `json:"is_default"`
 	// Priority orders the failover chain: higher goes first. The ACTIVE profile
@@ -86,12 +97,16 @@ const profileColsKey = `id,name,format,COALESCE(base_url,''),COALESCE(proxy,''),
 // scanProfile reads one row in the profileCols / profileColsKey column order. The
 // 7th column lands in APIKeyHint or APIKey depending on which list the caller used.
 func scanProfile(sc interface{ Scan(...any) error }, into *string, p *LLMProfile) error {
-	return sc.Scan(&p.ID, &p.Name, &p.Format, &p.BaseURL, &p.Proxy, &p.Model, into,
+	err := sc.Scan(&p.ID, &p.Name, &p.Format, &p.BaseURL, &p.Proxy, &p.Model, into,
 		&p.RatePerSecond, &p.RatePerMinute, &p.ContextWindowK, &p.ReasoningEffort, &p.IsDefault, &p.Priority, &p.PoolExclude, &p.ThinkingType, &p.Streaming,
 		&p.MaxTokens, &p.MaxTokensField, &p.SessionHeaderKey,
 		&p.Retry.Connect.Attempts, &p.Retry.Connect.IntervalMS,
 		&p.Retry.Empty.Attempts, &p.Retry.Empty.IntervalMS,
 		&p.Retry.Stream.Attempts, &p.Retry.Stream.IntervalMS)
+	if err == nil {
+		p.ReasoningEffort = NormalizeReasoningEffort(p.ReasoningEffort)
+	}
+	return err
 }
 
 func (d *DB) ListProfiles() ([]*LLMProfile, error) {
@@ -158,6 +173,7 @@ ORDER BY is_default DESC, priority DESC, id ASC`)
 
 // SaveProfile inserts (id==0) or updates a profile. Empty apiKey on update keeps existing.
 func (d *DB) SaveProfile(p *LLMProfile) (int64, error) {
+	p.ReasoningEffort = NormalizeReasoningEffort(p.ReasoningEffort)
 	hint := p.APIKeyHint
 	if len(p.APIKey) >= 4 {
 		hint = "…" + p.APIKey[len(p.APIKey)-4:]

@@ -1028,7 +1028,7 @@ export interface LLMProfile {
   context_window_k?: number;
   // 思考开关(thinking.type): ""=不发送(默认) | "disabled"=关闭 | "enabled"=开启
   thinking_type?: string;
-  // 思考强度: ""=不发送(默认) | "low"/"medium"/"high"/"xhigh"/"max"
+  // Reasoning effort: low (default), medium, high, xhigh, or max.
   reasoning_effort?: string;
   is_default: boolean;
   // 轮询顺位：越大越先被选中。激活配置恒为链首，与本值无关。

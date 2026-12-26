@@ -64,7 +64,7 @@ func TestRecorderPersistsRawWireBodies(t *testing.T) {
 		t.Fatalf("NewProvider: %v", err)
 	}
 	const session = "exp999999-rawtest"
-	rec := llmrec.Wrap(inner, pg, cfg.Model, "raw-test-profile", "", "", func() bool { return true })
+	rec := llmrec.Wrap(inner, pg, cfg.Format, cfg.Model, "raw-test-profile", "", "", func() bool { return true })
 
 	// Clean up whatever this test writes, whether or not it passes. Must be a
 	// defer registered after `defer m.Close()` (LIFO puts it first) — a

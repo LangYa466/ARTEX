@@ -371,9 +371,8 @@ CREATE TABLE IF NOT EXISTS llm_profiles (
     rate_per_second  DOUBLE PRECISION NOT NULL DEFAULT 0,
     rate_per_minute  DOUBLE PRECISION NOT NULL DEFAULT 0,
     context_window_k INTEGER NOT NULL DEFAULT 0,
-    -- 思考参数拆成两个独立字段：thinking_type=思考开关(''/disabled/enabled)，
-    -- reasoning_effort=思考强度(''/low/medium/high/xhigh/max)，互不牵连。
-    reasoning_effort TEXT NOT NULL DEFAULT '',
+    -- Effort (low/medium/high/xhigh/max) is independent of thinking_type.
+    reasoning_effort TEXT NOT NULL DEFAULT 'low',
     thinking_type    TEXT NOT NULL DEFAULT '',
     is_default       BOOLEAN NOT NULL DEFAULT false,
     -- 轮询(故障转移)参数，见 docs/LLM轮询设计.md：
@@ -472,6 +471,10 @@ BEGIN
             WHERE reasoning_effort = 'off';
     END IF;
 END $$;
+
+-- Run after the legacy split so newly defaulted effort never enables thinking.
+ALTER TABLE llm_profiles ALTER COLUMN reasoning_effort SET DEFAULT 'low';
+UPDATE llm_profiles SET reasoning_effort = 'low' WHERE reasoning_effort = '';
 
 -- LLM 轮询熔断状态：某个配置连续失败(余额不足/key 失效/限流)后进入冷却，冷却期内
 -- 轮询直接跳过它。内存态为准，这里落库只为重启后不丢冷却窗口——加载时只取尚未

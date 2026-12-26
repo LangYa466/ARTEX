@@ -632,7 +632,7 @@ func llmProfileDTO(p *db.LLMProfile) LLMProfileDTO {
 		RatePerMinute:    p.RatePerMinute,
 		ContextWindowK:   p.ContextWindowK,
 		ThinkingType:     p.ThinkingType,
-		ReasoningEffort:  p.ReasoningEffort,
+		ReasoningEffort:  db.NormalizeReasoningEffort(p.ReasoningEffort),
 		IsDefault:        p.IsDefault,
 		Priority:         p.Priority,
 		PoolExclude:      p.PoolExclude,

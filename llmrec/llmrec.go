@@ -69,6 +69,7 @@ type Recorder struct {
 	// thinkingType / reasoningEffort 是配置级思考参数(思考开关 / 思考强度)。它们在
 	// norma 的 buildBody() 里从 provider 配置注入真正的 HTTP body,不出现在
 	// CompletionRequest 上,故 Recorder 需在此单独带一份,序列化时写进录制。
+	format          llm.Format
 	thinkingType    string
 	reasoningEffort string
 	enabled         func() bool // reports whether recording is currently on; nil = always record
@@ -77,11 +78,11 @@ type Recorder struct {
 // Wrap returns a Provider that records calls to pg when enabled() reports true.
 // profName is the LLM profile name (e.g. "default"); may be empty. thinkingType /
 // reasoningEffort are the config-level thinking params actually sent to the API
-// (empty = not sent). A nil enabled predicate records unconditionally.
-func Wrap(inner llm.Provider, pg *db.DB, model, profName, thinkingType, reasoningEffort string, enabled func() bool) *Recorder {
+// (only thinkingType may be omitted). A nil enabled predicate records unconditionally.
+func Wrap(inner llm.Provider, pg *db.DB, format llm.Format, model, profName, thinkingType, reasoningEffort string, enabled func() bool) *Recorder {
 	return &Recorder{
-		inner: inner, pg: pg, model: model, prof: profName,
-		thinkingType: thinkingType, reasoningEffort: reasoningEffort, enabled: enabled,
+		inner: inner, pg: pg, format: format, model: model, prof: profName,
+		thinkingType: thinkingType, reasoningEffort: db.NormalizeReasoningEffort(reasoningEffort), enabled: enabled,
 	}
 }
 
@@ -358,16 +359,17 @@ func (r *Recorder) serializeRequest(req llm.CompletionRequest) string {
 		"messages":   req.Messages,
 		"max_tokens": req.MaxTokens,
 	}
-	// 记录本次调用实际发出的思考参数。type 采用「有效值」：每请求覆盖 req.Thinking
-	// 优先于配置级 thinkingType(与 norma buildBody 的判定一致，如 compaction 摘要会
-	// 强制 disabled)；effort 无每请求覆盖，直接取配置值。两者皆空则不写 thinking 字段。
+	// Only the thinking type can be overridden per request.
 	effType := r.thinkingType
 	if req.Thinking != "" {
 		effType = req.Thinking
 	}
-	if effType != "" || r.reasoningEffort != "" {
-		m["thinking"] = map[string]string{"type": effType, "effort": r.reasoningEffort}
+	effort := r.reasoningEffort
+	// The Responses API omits reasoning.effort when a request disables thinking.
+	if r.format == llm.FormatOpenAIResponses && req.Thinking == "disabled" {
+		effort = ""
 	}
+	m["thinking"] = map[string]string{"type": effType, "effort": effort}
 	if len(req.Tools) > 0 {
 		// Store tool names only (full schemas are huge).
 		names := make([]string, len(req.Tools))

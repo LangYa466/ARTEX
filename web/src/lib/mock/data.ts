@@ -3035,7 +3035,7 @@ export const llmProfiles: LLMProfile[] = [
     rate_per_minute: 60,
     context_window_k: 128,
     thinking_type: "",
-    reasoning_effort: "",
+    reasoning_effort: "low",
     is_default: false,
     priority: 10,
     pool_exclude: false,

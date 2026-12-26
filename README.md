@@ -4,7 +4,7 @@
 
 AI 自主渗透测试系统（Go 后端 + Next.js 前端）
 
-**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#041---2026-12-22)。
+**Fork 版本说明**：本仓库是基于上游 ARTEX 的 fork 版本，由 `LangYa466` 维护。本 fork 相对上游的新增、修复与变更请直接查看 [CHANGELOG.md](CHANGELOG.md#042---2026-12-26)。
 
 </div>
 
@@ -217,6 +217,10 @@ CGO_ENABLED=0 go build -tags embedui -o artex ./cmd/artex
 
 **LLM**：`export ANTHROPIC_API_KEY=sk-...`（或 `OPENAI_API_KEY`），也可在 UI 的「LLM 配置」页填写。
 可选：`ARTEX_LLM_PROVIDER` / `ARTEX_LLM_MODEL` / `ARTEX_LLM_BASE_URL` / `ARTEX_LLM_PROXY`。
+
+**思考强度（reasoning_effort）**：每个 LLM 配置的「思考强度」最低为 `low`，默认 `low`，可选 `low` / `medium` / `high` / `xhigh` / `max`，不能设为不发送。升级后，原先留空的配置会按 `low` 发送；会拒绝 `reasoning_effort` 或 `output_config.effort` 参数的模型可能因此报错，请改用支持该参数的模型。只设置 `OPENAI_API_KEY` 时默认使用 `openai` 格式和 `gpt-4o`，该模型不支持此参数；请改设 `ARTEX_LLM_PROVIDER=openai-responses`（默认模型 `gpt-5`），或用 `ARTEX_LLM_MODEL` 指定支持该参数的模型。
+
+**界面主题**：默认跟随系统的深浅色。顶栏的主题按钮按「浅色 → 深色 → 跟随系统」循环切换，「偏好设置」里还可选择配色预设、字体与布局；设置保存在当前浏览器。
 
 **并发**：每个任务的 work agent 数在「系统设置」里配置（默认 3）。
 

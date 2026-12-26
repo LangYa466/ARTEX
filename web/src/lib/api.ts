@@ -242,6 +242,12 @@ function interceptPageQuery(page: number, size: number, filter: InterceptApprova
   return query.toString();
 }
 
+export const EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"] as const;
+
+export function normalizeReasoningEffort(value?: string) {
+  return EFFORT_LEVELS.find((level) => level === value) ?? "low";
+}
+
 export const api = {
   // 后端应用版本号（release 时由 ldflags 注入，默认 "dev"）。
   health: () => get<{ ok: boolean; service: string; version: string }>("/health"),
@@ -958,7 +964,18 @@ export const api = {
     rate_per_minute = 0,
     proxy = "",
     context_window_k = 0,
-  ) => post("/llm", { provider, model, base_url, proxy, api_key, rate_per_second, rate_per_minute, context_window_k }),
+  ) =>
+    post("/llm", {
+      provider,
+      model,
+      base_url,
+      proxy,
+      api_key,
+      rate_per_second,
+      rate_per_minute,
+      context_window_k,
+      reasoning_effort: "low",
+    }),
   testLLM: (
     provider: string,
     model: string,
@@ -966,7 +983,7 @@ export const api = {
     api_key: string,
     proxy = "",
     thinking_type = "",
-    reasoning_effort = "",
+    reasoning_effort = "low",
     profile_id?: number,
     streaming = true, // 用该配置真实的收发模式来测，别让"流式能通、非流式不通"漏到会话里
     session_header_key = "", // 非空=测试请求也带该自定义会话头（值为一次性 session id）
@@ -979,7 +996,7 @@ export const api = {
       proxy,
       api_key,
       thinking_type,
-      reasoning_effort,
+      reasoning_effort: normalizeReasoningEffort(reasoning_effort),
       profile_id,
       streaming,
       session_header_key,
@@ -997,7 +1014,7 @@ export const api = {
     rate_per_minute?: number;
     context_window_k?: number;
     thinking_type?: string; // ""(不发送)|"disabled"|"enabled"
-    reasoning_effort?: string; // ""(不发送)|"low"|"medium"|"high"|"xhigh"|"max"
+    reasoning_effort?: string; // Defaults to low.
     priority?: number; // 轮询顺位，越大越先用
     pool_exclude?: boolean; // true=不作为故障转移目标
     streaming?: boolean; // true(默认)=流式 | false=非流式
@@ -1005,7 +1022,11 @@ export const api = {
     max_tokens_field?: string; // ""=max_tokens(默认) | "max_completion_tokens"（仅 openai 格式）
     session_header_key?: string; // 非空=每次请求带该 HTTP 头，头值=当前会话 session id；""=不发送
     retry?: LLMRetryOverride; // 本配置的重试覆盖；各项留 0 = 跟随全局重试策略
-  }) => post<{ id: number }>("/llm/profiles", p),
+  }) =>
+    post<{ id: number }>("/llm/profiles", {
+      ...p,
+      reasoning_effort: normalizeReasoningEffort(p.reasoning_effort),
+    }),
   deleteLLMProfile: (id: string) => del<{ deleted: number }>(`/llm/profiles/${id}`),
   activateLLMProfile: (id: string) => post<{ ok: boolean }>("/llm/profiles/active", { id: Number(id) }),
   // 轮询链的实际顺序 + 各配置的熔断状态。

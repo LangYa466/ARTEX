@@ -7,6 +7,17 @@ import (
 	"testing"
 )
 
+func TestNormalizeReasoningEffort(t *testing.T) {
+	for _, tc := range []struct{ input, want string }{
+		{"", "low"}, {"none", "low"}, {"off", "low"}, {"unknown", "low"},
+		{"low", "low"}, {"medium", "medium"}, {"high", "high"}, {"xhigh", "xhigh"}, {"max", "max"},
+	} {
+		if got := NormalizeReasoningEffort(tc.input); got != tc.want {
+			t.Errorf("NormalizeReasoningEffort(%q) = %q, want %q", tc.input, got, tc.want)
+		}
+	}
+}
+
 // TestPoolProfilesOrder pins the failover chain query: keyless profiles can't
 // serve a request and excluded ones aren't fallback targets, so neither belongs
 // in the chain; the rest come back by priority, highest first.
